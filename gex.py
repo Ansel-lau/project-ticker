@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import subprocess
 import math
 import os
 import re
@@ -179,7 +180,8 @@ def get_chain(sym: str) -> tuple[pd.DataFrame, float, str]:
                 return df, spot, src
             except Exception as e:
                 errs.append(f"{fn.__name__}: {e}")
-                time.sleep(3)
+                # Yahoo answers "Too Many Requests" when hit hard; a longer pause usually clears it
+                time.sleep(45 if "Too Many Requests" in str(e) or "Rate limited" in str(e) else 3)
     raise RuntimeError("; ".join(errs[-2:]))
 
 
@@ -1799,6 +1801,30 @@ def main():
     if args.demo and data_dir == HERE / "data":     # never put simulated levels into the real feed
         log("Demo: the data files in data/ are left unchanged")
         targets = []
+    # A rerun for the same session must not lose assets an earlier run got (on 3 Dec a rerun was
+    # rate-limited by Yahoo and dropped 12 of 18, greying out their Options tab): an asset that
+    # failed now keeps the earlier run's summary, and its page from that run stays on the site.
+    if not args.demo:
+        prev = {}
+        # the data step has already rewritten today's file without its options block, so the
+        # earlier run's block is read from the last saved (committed) copy
+        for src_ in (["git", "-C", str(data_dir), "show", f"HEAD:./{date}.json"], None):
+            try:
+                txt = (subprocess.run(src_, capture_output=True, text=True, check=True).stdout
+                       if src_ else day_file.read_text())
+                prev = json.loads(txt).get("gex") or {}
+            except Exception:
+                prev = {}
+            if prev.get("assets"):
+                break
+        kept = [tk for tk, v in (prev.get("assets") or {}).items() if tk not in summary
+                and (site / date / f"{tk}.html").exists()]
+        for tk in kept:
+            summary[tk] = prev["assets"][tk]
+        if kept:
+            errors = [e for e in errors if not any(e.startswith(f"GEX {tk} (") for tk in kept)]
+            block["assets"], block["errors"] = summary, errors
+            log(f"Kept the earlier run's options for {', '.join(kept)} (failed this time)")
     for f in targets:
         if f.exists():
             d = json.loads(f.read_text())
