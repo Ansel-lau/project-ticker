@@ -68,14 +68,24 @@ jobs:
         run: python cot.py
 
       # S&P 500 heatmap and candle chart data. Yahoo sometimes fails for a few minutes: three tries.
+      # Then any of the 10 sessions before it whose heatmap the website lacks is filled in
+      # (Yahoo keeps 5-minute prices for about 60 days), so a missed or failed day heals itself.
       - name: Heatmap data
         continue-on-error: true
+        env:
+          LATEST: ${{ steps.s.outputs.date }}
         run: |
+          ok=0
           for i in 1 2 3; do
-            python heatmap_data.py --date "${{ steps.s.outputs.date }}" && exit 0
+            python heatmap_data.py --date "$LATEST" && { ok=1; break; }
             echo "Heatmap attempt $i failed"; [ "$i" -lt 3 ] && sleep 120
           done
-          exit 1
+          for d in $(python -c "import json, os; L = os.environ['LATEST']; print(' '.join([s for s in json.load(open('data/index.json'))['sessions'] if s < L][-10:]))"); do
+            if [ ! -f "site/$d/heatmap.json" ]; then
+              python heatmap_data.py --date "$d" || echo "Heatmap for $d failed (will retry next run)"
+            fi
+          done
+          [ "$ok" = 1 ]
 
       - name: Options pages (GEX)
         continue-on-error: true
