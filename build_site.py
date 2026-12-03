@@ -521,6 +521,7 @@ aside{scrollbar-width:none}aside::-webkit-scrollbar{display:none}
 .xg-note{margin:0;font-size:13.5px;line-height:1.55}.xg-note b{font-weight:600}.xg-mut{color:var(--muted);font-size:12px}
 .xg-sub{font-size:12px;font-weight:600;margin:4px 0 -2px}
 .xg-card svg{display:block;width:100%;height:auto;max-width:520px}.xg-card svg.xg-band{max-width:none}
+.xg-card .xg-bulb svg{width:16px;height:16px;max-width:none}   /* same bulb size as the options pages */
 .xg-card svg .gl{stroke:var(--line);stroke-width:1}
 .xg-ax{fill:var(--muted);font:10px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .xg-lb{fill:var(--text);font:600 10.5px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -658,11 +659,11 @@ html.rv [data-rv]:not(.rv-done),html.rv #h1:not(.rv-done){opacity:0}
  .xn-why,.xo-reg{border-radius:0 14px 14px 0;corner-shape:squircle}}
 </style></head><body>
 <canvas id="wake" aria-hidden="true"></canvas>
-<div id="pre" role="button" tabindex="0" aria-label="Tap to start"><div class="cl"></div><div class="hint"><span class="hw">Tap</span> <span class="hw">to</span> <span class="hw">start</span></div></div>
+<div id="pre" role="button" tabindex="0" aria-label="Open __PRE_LABEL__"><div class="cl"></div><div class="hint">__PRE_WORDS__</div></div>
 <script>
 // ---------------- tap to start ----------------
 // Four squares turn in a plus while the page loads, one more appearing with each turn; once all
-// four are in and the page is ready, "Tap to start" comes up a word at a time, each with a key
+// four are in and the page is ready, the session's day and date come up a word at a time, each with a key
 // click, and only then a tap (or Enter) starts
 // the page. That tap also wakes the sound, so every later click plays on cue. After the tap the
 // squares fly to the heatmap card's four corners; once all have landed they draw its border
@@ -672,7 +673,7 @@ html.rv [data-rv]:not(.rv-done),html.rv #h1:not(.rv-done){opacity:0}
  let ang=0, ready=false, gone=false, tm=0, loaded=false, typing=false;
  const addSq=()=>{ const [x,y]=XY[ps.length], d=document.createElement('i'); d.className='sq'; d.dataset.x=x; d.dataset.y=y; d.style.transform=`translate(${x}px,${y}px)`; cl.append(d); ps.push(d);
    try{ d.animate([{opacity:0,scale:0},{opacity:1,scale:1}],{duration:320,easing:'cubic-bezier(.3,1.4,.5,1)'}); }catch(e){} };
- // on the turn after the fourth square, once the day is ready, "Tap to start" comes up a word at a time
+ // on the turn after the fourth square, once the day is ready, the day and date come up a word at a time
  // (each instantly, with the key sound a mover's panel makes when it closes), quicker than the squares turn; the tap works once the last word is up
  const HW=[...pre.querySelectorAll('.hw')]; let wi=0;
  const word=()=>{ HW[wi++].classList.add('on'); try{ if(typeof SFX==='function') SFX('close'); }catch(e){}   // the same key sound as closing a mover's panel
@@ -844,7 +845,18 @@ const SFX=(()=>{ const F={open:'open',close:'close',tab:'tab',sector:'sector',fl
      if(!dec) preload(); }
    if(ctx.state!=='running') ctx.resume().catch(()=>{}); };
  ['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,init,{capture:true,passive:true}));
- const go=n=>{ try{ const src=ctx.createBufferSource(); src.buffer=buf[n]; src.connect(ctx.destination); src.start(); }catch(e){} };
+ // after a quiet spell the browser (Chrome) and the device (Bluetooth too) switch the sound output off, and a
+ // short click is over before it wakes up again. So once the page has been silent for a few seconds, the first
+ // mouse move, touch or key press (or coming back to the tab) plays an inaudible hum for about 1.5 s, which wakes
+ // the output in time for the click that follows. A sound asked for while the output is still paused waits for it.
+ let last=0, warmT=0;
+ const warm=()=>{ if(!ctx) return; const now=performance.now(); if(now-last<4000||now-warmT<1200) return; warmT=now;
+   if(ctx.state!=='running') ctx.resume().catch(()=>{});
+   try{ const o=ctx.createOscillator(), g=ctx.createGain(), t=ctx.currentTime; o.frequency.value=40; g.gain.value=.0004; o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+1.5); }catch(e){} };
+ ['pointermove','pointerdown','touchstart','keydown'].forEach(ev=>addEventListener(ev,warm,{capture:true,passive:true}));
+ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ last=0; warm(); } });
+ const play1=n=>{ last=performance.now(); try{ const src=ctx.createBufferSource(); src.buffer=buf[n]; src.connect(ctx.destination); src.start(); }catch(e){} };
+ const go=n=>{ if(ctx.state==='running') play1(n); else ctx.resume().then(()=>play1(n),()=>play1(n)); };
  // two sounds made on the spot (no file), for the loading screen's exit: a soft airy whoosh as the
  // squares fly out, and a quiet tick as each lands on a corner of the heatmap
  const noise=d=>{ const n=Math.floor(ctx.sampleRate*d), b=ctx.createBuffer(1,n,ctx.sampleRate), x=b.getChannelData(0); for(let i=0;i<n;i++) x[i]=Math.random()*2-1; return b; };
@@ -854,7 +866,7 @@ const SFX=(()=>{ const F={open:'open',close:'close',tab:'tab',sector:'sector',fl
      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.16,t+D*.45); g.gain.linearRampToValueAtTime(0,t+D); s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); },
    tick:()=>{ const t=ctx.currentTime, s=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain(); s.buffer=noise(.03); f.type='bandpass'; f.frequency.value=3400; f.Q.value=2;
      g.gain.setValueAtTime(.09,t); g.gain.exponentialRampToValueAtTime(.001,t+.028); s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); } };
- return k=>{ if(SYN[k]){ init(); if(ctx){ try{ SYN[k](); }catch(e){} } return Promise.resolve(); }
+ return k=>{ if(SYN[k]){ init(); if(ctx){ last=performance.now(); try{ SYN[k](); }catch(e){} } return Promise.resolve(); }
    const n=F[k]; if(!n) return Promise.resolve(); init(); if(!ctx) return Promise.resolve();
    if(buf[n]){ go(n); return Promise.resolve(); } return load(n).then(()=>{ if(buf[n]) go(n); }); }; })();
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -1493,6 +1505,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    pane.innerHTML=body(r); document.body.append(scrim,shell,pane); de.classList.add('xp-open');
    const a=src.getBoundingClientRect(), b=pane.getBoundingClientRect(), box=q=>({left:q.left+'px',top:q.top+'px',width:q.width+'px',height:q.height+'px'});
    Object.assign(shell.style,box(b)); open={src,scrim,shell,pane};
+   // when the through-the-day line is half uncovered (420 ms delay + half of its 1100 ms wipe); later animations wait for it
+   const lineHalf=pane.querySelector('.xp-line')?performance.now()+420+550:0;
    const kids=[...pane.querySelector('.xp-in').children];
    if(!RM){ src.style.visibility='hidden'; requestAnimationFrame(()=>scrim.classList.add('on'));
      shell.animate([{...box(a),borderRadius:getComputedStyle(src).borderRadius||'14px'},{...box(b),borderRadius:XR()}],{duration:520,easing:EASE});
@@ -1576,8 +1590,15 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
            L.forEach((x,i)=>setTimeout(()=>x.classList.add('on'),i*per)); },T);
          setTimeout(()=>{ box.classList.remove('xo-pre','typing'); xon.classList.remove('lit','lab'); xm.textContent=word; },T+L.length*per+400); },250); },{root:tsc,threshold:.4});
      io2.observe(xm.closest('.xp-sec')||xm); }
-   // headlines: the first time the list comes into view, each headline types itself out, quickly
-   // (about 3 letters a frame), each starting a moment after the one above; its source line fades in with it
+   // where the move came from: the first time the bars come into view (and not before the through-the-day line
+   // is half drawn), each grows out of the centre line from empty to its length, one after the other
+   const ab=pane.querySelector('.xp-bars');
+   if(ab&&tsc&&!RM&&'IntersectionObserver' in window){ const bi=[...ab.querySelectorAll('.xp-bar i')]; bi.forEach(i=>i.dataset.w=i.style.width); bi.forEach(i=>i.style.width='0%');
+     const io5=new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting)) return; io5.disconnect();
+       const d0=Math.max(150,lineHalf-performance.now()); bi.forEach((i,k)=>{ const w=i.dataset.w; i.style.width=w; i.animate([{width:'0%'},{width:w}],{duration:900,delay:d0+k*140,easing:EASE,fill:'backwards'}); }); },{root:tsc,threshold:.3});
+     io5.observe(ab); }
+   // headlines: the first time the list comes into view, each headline types itself out
+   // (one letter a frame), each starting a moment after the one above; its source line fades in with it
    const nl=pane.querySelector('.xp-news');
    if(nl&&tsc&&!RM&&'IntersectionObserver' in window){ nl.classList.add('wait');
      const io4=new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting)) return; io4.disconnect();
@@ -1585,8 +1606,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
          b.textContent=''; const L=[...t].map(ch=>{ const x=document.createElement('span'); x.className='xn-ty'; x.textContent=ch; b.append(x); return x; }); return {li,b,t,L}; });
        nl.classList.remove('wait');
        items.forEach(({li,b,t,L},i)=>{ const meta=[li.querySelector('.xn-m'),li.querySelector('.xn-h>i')].filter(Boolean);
-         meta.forEach(m=>m.animate([{opacity:0},{opacity:1}],{duration:300,delay:i*140,fill:'backwards'}));
-         setTimeout(()=>{ let j=0; const go=()=>{ for(let k=0;k<3&&j<L.length;k++) L[j++].classList.add('on'); if(j<L.length) requestAnimationFrame(go); else b.textContent=t; }; go(); },i*140); }); },{root:tsc,threshold:.2});
+         meta.forEach(m=>m.animate([{opacity:0},{opacity:1}],{duration:300,delay:i*260,fill:'backwards'}));
+         setTimeout(()=>{ let j=0; const go=()=>{ L[j++].classList.add('on'); if(j<L.length) requestAnimationFrame(go); else b.textContent=t; }; go(); },i*260); }); },{root:tsc,threshold:.2});
      io4.observe(nl); }
    // headlines: one story card open at a time
    pane.querySelectorAll('.xn-h').forEach(b=>b.onclick=()=>{ const li=b.parentElement, open=!li.classList.contains('open');
@@ -1608,7 +1629,23 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
      gl=requestAnimationFrame(step); };
    // four gates: a pinned strip of pills. A click glides to that card (switching tab first if needed);
    // while you scroll, the pill for the card on screen lights up.
-   pane.querySelectorAll('.xg-bulb').forEach(bt=>bt.onclick=()=>{ const tip=pane.querySelector('#'+bt.getAttribute('aria-controls')), on=bt.getAttribute('aria-expanded')!=='true'; bt.setAttribute('aria-expanded',String(on)); tip.hidden=!on; });
+   // lightbulbs open as on the options pages: the bulb flickers on with a warm glow while its explanation
+   // eases open and fades in through a brief amber wash; closing eases it shut. Reduced motion: instant
+   pane.querySelectorAll('.xg-bulb').forEach(bt=>bt.onclick=()=>{ const tip=pane.querySelector('#'+bt.getAttribute('aria-controls')), on=bt.getAttribute('aria-expanded')!=='true';
+     if(RM||!('animate' in Element.prototype)){ bt.setAttribute('aria-expanded',String(on)); tip.hidden=!on; return; }
+     if(tip.dataset.busy) return; tip.dataset.busy='1'; bt.setAttribute('aria-expanded',String(on));
+     const E='cubic-bezier(.3,.7,.2,1)', EI='cubic-bezier(.5,0,.75,0)', AM='rgba(217,162,27,', done=()=>{ tip.style.overflow=''; tip.getAnimations().forEach(x=>x.cancel()); delete tip.dataset.busy; };
+     const shut={height:'0px',paddingTop:'0px',paddingBottom:'0px',borderTopWidth:'0px',borderBottomWidth:'0px',marginTop:'-10px'};
+     if(on){ tip.hidden=false; const cs=getComputedStyle(tip), full={height:tip.offsetHeight+'px',paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom,borderTopWidth:cs.borderTopWidth,borderBottomWidth:cs.borderBottomWidth,marginTop:'0px'};
+       tip.style.overflow='hidden';
+       bt.animate([{color:'var(--muted)'},{color:'#d9a21b',offset:.15},{color:'var(--muted)',offset:.3},{color:'#d9a21b',offset:.45},{color:'#d9a21b'}],{duration:420});
+       bt.animate([{boxShadow:'0 0 0 0 '+AM+'0)'},{boxShadow:'0 0 18px 4px '+AM+'.45)',offset:.5},{boxShadow:'0 0 0 0 '+AM+'0)'}],{duration:900});
+       tip.animate([{opacity:0,background:AM+'.22)',borderColor:'#d9a21b'},{opacity:1,background:AM+'.16)',borderColor:'#d9a21b',offset:.35},{opacity:1}],{duration:1100,delay:180,easing:'ease-out',fill:'backwards'});
+       tip.animate([shut,full],{duration:420,easing:E}).finished.then(()=>{ tip.style.overflow=''; tip.getAnimations().forEach(x=>{ if(x.playState==='finished') x.cancel(); }); delete tip.dataset.busy; },done); }
+     else { const cs=getComputedStyle(tip), full={height:tip.offsetHeight+'px',paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom,borderTopWidth:cs.borderTopWidth,borderBottomWidth:cs.borderBottomWidth,marginTop:'0px'};
+       tip.style.overflow='hidden'; tip.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});
+       const fin=()=>{ tip.hidden=true; done(); };
+       tip.animate([full,shut],{duration:320,easing:EI,fill:'forwards'}).finished.then(fin,fin); } });
    pane.querySelectorAll('.xg-pill').forEach(b=>{ if(!pane.querySelector('#xg-'+b.dataset.g)) b.remove(); });
    const gp=[...pane.querySelectorAll('.xg-pill')];
    if(gp.length){ let lock=0; const strip=pane.querySelector('.xg-strip'), row=pane.querySelector('.xg-pills');
@@ -1839,7 +1876,11 @@ def render(model: dict, days: list, prefix: str, link_prefix: str, heat: str = "
         if r.get("page"):
             r["page"] = link_prefix + r["page"]
     data = json.dumps(m, separators=(",", ":"), allow_nan=False, default=str).replace("</", "<\\/")
-    return (PAGE.replace("__DATE__", model["date"]).replace("__DATA__", data)
+    dt = datetime.strptime(model["date"], "%Y-%m-%d")   # loading screen: the session's day and date, a word at a time
+    pre_words = [dt.strftime("%A"), str(dt.day), dt.strftime("%b"), str(dt.year)]
+    pre = " ".join(f'<span class="hw">{w}</span>' for w in pre_words)
+    return (PAGE.replace("__PRE_WORDS__", pre).replace("__PRE_LABEL__", f"{dt.strftime('%A')} {dt.day} {dt.strftime('%B')} {dt.year}")
+            .replace("__DATE__", model["date"]).replace("__DATA__", data)
             .replace("__DAYS__", json.dumps(days)).replace("__PREFIX__", prefix)
             .replace("__HEATMAP__", heat).replace("__FNB_JS__", FNB_JS).replace("__PRL_JS__", PRL_JS).replace("__DS_JS__", DS_JS))
 

@@ -1395,6 +1395,9 @@ buttons('viewbar',views,view,k=>view=k); buttons('bucketbar',buckets,bucket,k=>b
     // the priced-for and actually-moved bars grow from empty to their lengths, one after the other
     el.querySelectorAll('.pr-vb i').forEach((b,i)=>{ if(b.dataset.done||shut(b)) return; b.dataset.done='1';
       try{ b.animate([{'--g':0},{'--g':1}],{duration:900,delay:delay+200+i*140,easing:EASE,fill:'backwards'}); }catch(e){} });
+    // the calls/puts split starts even (50/50) and slides to the real shares
+    el.querySelectorAll('.split').forEach(sp=>{ if(sp.dataset.done||shut(sp)) return; sp.dataset.done='1';
+      [...sp.children].forEach(x=>{ try{ x.animate([{width:'50%'},{width:x.style.width}],{duration:1000,delay:delay+350,easing:EASE,fill:'backwards'}); }catch(e){} }); });
     const mv=el.querySelector('.lad-mv'), cl=el.querySelector('.lad-cl');
     if(gauge&&el.contains(gauge)&&!swung&&!shut(gauge)){ swung=true; needle(delay,80); }
     if(mv&&(mv.dataset.done||shut(mv))) return; if(mv) mv.dataset.done='1';
