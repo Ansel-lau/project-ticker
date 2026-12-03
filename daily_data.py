@@ -177,9 +177,13 @@ def drop_unfinished_session(prices: pd.DataFrame) -> pd.DataFrame:
     """If New York's session is still open (before 4:30 pm New York time), drop
     rows dated today: Yahoo's 'close' for today would be a live mid-session price."""
     ny = datetime.now(ZoneInfo("America/New_York"))
+    today = pd.Timestamp(ny.date())
+    ahead = int((prices.index > today).sum())
+    if ahead:                                   # Yahoo sometimes stamps a bar with tomorrow's date
+        log(f"{ahead} row(s) dated after today ({today.date()}) are ignored")
+        prices = prices.loc[prices.index <= today]
     if (ny.hour, ny.minute) >= (16, 30):
         return prices
-    today = pd.Timestamp(ny.date())
     n = int((prices.index >= today).sum())
     if n:
         log(f"New York time is {ny:%H:%M}: today's session is not finished, "
@@ -400,8 +404,22 @@ def headlines(items: list, t: pd.Timestamp) -> list[dict]:
     items = [i for i in items if lo <= i.get("datetime", 0) <= hi and i.get("headline")]
     items = sorted(items, key=lambda x: x.get("datetime", 0), reverse=True)[:10]
     return [{"time_utc": datetime.fromtimestamp(i["datetime"], timezone.utc).strftime("%Y-%m-%d %H:%M"),
-             "source": i.get("source"), "headline": i.get("headline"), "url": i.get("url")}
+             "source": i.get("source"), "headline": i.get("headline"), "url": i.get("url"),
+             "summary": blurb(i.get("summary"))}
             for i in items]
+
+
+def blurb(text: str | None, limit: int = 320) -> str | None:
+    """The news feed's own summary, cut at a sentence (or word) near `limit` characters, so the
+    dashboard can show the gist of a story in place."""
+    t = " ".join((text or "").split())
+    if len(t) < 20:
+        return None
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+    return cut[:end + 1] if end > limit * 0.5 else cut[:cut.rfind(" ")].rstrip(",;:") + "\u2026"
 
 
 def earnings(cal: list, t: pd.Timestamp) -> list[dict]:
@@ -428,13 +446,112 @@ def market_news(t: pd.Timestamp, key: str) -> list[dict]:
             for i in items]
 
 
+# ------------------------------------------------- the 23-hour day path ---
+# US trading runs nearly round the clock: an overnight session (21:00 the evening before
+# to 4:00 New York), pre-market (4:00-9:30), the regular session (9:30-16:00) and
+# after-hours (16:00-20:00). The dashboard draws 4:00-20:00, with the overnight part in
+# front of it when there was real trading then.
+SPARK_POINTS = 33                 # 4:00 to 20:00 every 30 minutes
+SPARK_ON_POINTS = 15              # 21:00 to 4:00 every 30 minutes
+OVERNIGHT_MIN_BARS = 4            # fewer 30-minute bars overnight than this: no overnight session shown
+OVERNIGHT_FULL_BARS = 14          # a full 7-hour overnight session has 14; fewer is "thin trading"
+
+
+def intraday_bars(symbols: list[str], t: pd.Timestamp) -> dict:
+    """30-minute bars (pre- and after-hours included) from 21:00 the evening before to 20:00, New York time."""
+    import yfinance as yf
+    syms = [s for s in symbols if not s.startswith("fred:")]
+    if not syms:
+        return {}
+    try:
+        raw = yf.download(syms, start=(t - pd.Timedelta(days=1)).date(), end=(t + pd.Timedelta(days=1)).date(),
+                          interval="30m", prepost=True, progress=False, threads=True, auto_adjust=False,
+                          timeout=30)
+    except Exception as e:
+        log(f"Intraday bars skipped: {e}")
+        return {}
+    if raw is None or raw.empty:
+        return {}
+    idx = pd.DatetimeIndex(raw.index)
+    idx = (idx.tz_localize("UTC") if idx.tz is None else idx).tz_convert("America/New_York").tz_localize(None)
+    raw.index = idx
+    raw = raw[(raw.index >= t - pd.Timedelta(hours=3)) & (raw.index < t + pd.Timedelta(hours=20))]
+    out = {}
+    for s in syms:
+        try:
+            d = raw.xs(s, axis=1, level=1) if isinstance(raw.columns, pd.MultiIndex) else raw
+            d = d[["Open", "High", "Low", "Close"]].dropna(how="any")
+            if not d.empty:
+                out[s] = d
+        except KeyError:
+            continue
+    return out
+
+
+def session_path(bars: pd.DataFrame | None, t: pd.Timestamp, prev_close: float | None,
+                 close: float | None) -> dict:
+    """Where the day's moves happened, in % vs the previous close."""
+    if bars is None or bars.empty or not prev_close:
+        return {}
+    pct = lambda v: None if v is None or not np.isfinite(v) else round((v / prev_close - 1) * 100, 3)
+    t4, t930, t16, t20 = (t + pd.Timedelta(hours=h) for h in (4, 9.5, 16, 20))
+    day = bars[(bars.index >= t4) & (bars.index < t20)]
+    on = bars[bars.index < t4]
+    out: dict = {}
+    if not day.empty:
+        pre = day[day.index < t930]
+        reg = day[(day.index >= t930) & (day.index < t16)]
+        aft = day[day.index >= t16]
+        open_ = float(reg["Open"].iloc[0]) if not reg.empty else None
+        reg_close = close if close else (float(reg["Close"].iloc[-1]) if not reg.empty else None)
+        if not pre.empty:
+            out["premarket_move_pct"] = pct(float(pre["Close"].iloc[-1]))
+        if open_:
+            out["open_gap_pct"] = pct(open_)
+            if reg_close:
+                out["regular_move_from_open_pct"] = round((reg_close / open_ - 1) * 100, 3)
+        if not aft.empty and reg_close:
+            out["afterhours_move_pct"] = round((float(aft["Close"].iloc[-1]) / reg_close - 1) * 100, 3)
+        hi, lo = day["High"].idxmax(), day["Low"].idxmin()
+        out["high_vs_prev_close_pct"], out["high_et"] = pct(float(day["High"].max())), f"{hi:%H:%M}"
+        out["low_vs_prev_close_pct"], out["low_et"] = pct(float(day["Low"].min())), f"{lo:%H:%M}"
+        spark, last = [], None
+        for i in range(SPARK_POINTS):
+            at = t4 + pd.Timedelta(minutes=30 * i)
+            done = day[day.index + pd.Timedelta(minutes=30) <= at]
+            if not done.empty:
+                last = float(done["Close"].iloc[-1])
+            elif last is None:
+                last = float(day["Open"].iloc[0])
+            spark.append(pct(last))
+        out["spark"] = spark
+    if len(on) >= OVERNIGHT_MIN_BARS:
+        last = float(on["Close"].iloc[-1])
+        out.update({"overnight_last": round(last, 4), "overnight_high": round(float(on["High"].max()), 4),
+                    "overnight_low": round(float(on["Low"].min()), 4), "bars_overnight": int(len(on)),
+                    "overnight_thin": len(on) < OVERNIGHT_FULL_BARS, "overnight_move_pct": pct(last)})
+        sp, px, lp = [], [], None
+        t21 = t - pd.Timedelta(hours=3)
+        for i in range(SPARK_ON_POINTS):
+            at = t21 + pd.Timedelta(minutes=30 * i)
+            done = on[on.index + pd.Timedelta(minutes=30) <= at]
+            if not done.empty:
+                lp = float(done["Close"].iloc[-1])
+            elif lp is None:
+                lp = float(on["Open"].iloc[0])
+            sp.append(pct(lp))
+            px.append(round(lp, 4))
+        out["spark_on"], out["spark_on_px"] = sp, px
+    return out
+
+
 # --------------------------------------------------------- one session ---
 def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
                   fred_cache: dict | None, news: dict, is_latest: bool,
-                  general_news: list) -> dict:
+                  general_news: list, bars: dict | None = None) -> dict:
     errors: list[str] = []
     out = {
-        "schema": 1,
+        "schema": 2,
         "session_date": str(t.date()),
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
         "sources": {"prices": "Yahoo Finance via yfinance (adjusted closes)",
@@ -518,6 +635,12 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
                   ("move_bp" if unit == "bp" else "move_pct"): c["move"],
                   "sigma": c["sigma"],
                   "above_2_sigma": (abs(c["sigma"]) >= 2) if c["sigma"] is not None else None})
+        # when in the 23-hour day the move happened (moves in % even for yields: the path is a shape)
+        if bars:
+            prev = prices[sym].dropna().loc[:t]
+            sp = session_path(bars.get(sym), t, float(prev.iloc[-2]) if len(prev) > 1 else None, c["close"])
+            if sp:
+                a["session_path"] = sp
 
         # market / sector / specific split
         if cls in ("stock", "etf", "commodity", "crypto") and r["market"]:
@@ -641,8 +764,10 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     for t in targets:
         is_latest = (t == latest) and not args.date
+        # 30-minute bars for the day's path: Yahoo keeps them for about 60 days
+        bars = intraday_bars([r["symbol"] for r in watch], t) if network and not args.prices_csv else {}
         data = build_session(prices, watch, t, fred_cache, news, is_latest,
-                             general_news if is_latest else [])
+                             general_news if is_latest else [], bars)
         text = json.dumps(data, indent=1, ensure_ascii=False)
         (out_dir / f"{t.date()}.json").write_text(text)
         if t == latest and not args.date:      # a past --date never overwrites latest

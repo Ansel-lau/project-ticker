@@ -1,9 +1,11 @@
 name: Project Ticker Daily
 
+# Started by cron-job.org about 20:10 New York time (after after-hours ends at 20:00),
+# Monday to Friday. GitHub's own schedule below is only a backup: it often runs hours late.
 on:
   schedule:
-    # 22:17 UTC, Monday to Friday = 6:17 am Singapore, Tuesday to Saturday.
-    - cron: "17 22 * * 1-5"
+    # 01:17 UTC Tue-Sat = 20:17 New York in winter (21:17 in summer)
+    - cron: "17 1 * * 2-6"
   workflow_dispatch:
     inputs:
       date:
@@ -14,10 +16,6 @@ on:
         description: "Also build this many earlier sessions (e.g. 20)"
         required: false
         default: "0"
-      video:
-        description: "Also make the heatmap video (yes/no)"
-        required: false
-        default: "yes"
 
 permissions:
   contents: write
@@ -27,7 +25,7 @@ concurrency: daily-data
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +34,7 @@ jobs:
           cache: pip
       - name: Install libraries
         run: pip install -r requirements.txt
+
       - name: Build the data files
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
@@ -47,25 +46,46 @@ jobs:
           if [ -n "$BACKFILL_INPUT" ] && [ "$BACKFILL_INPUT" != "0" ]; then ARGS="$ARGS --backfill $BACKFILL_INPUT"; fi
           python daily_data.py $ARGS
 
-      # The video can never block the data: if this step fails, the job carries on.
-      - name: Make the heatmap video
-        id: video
-        if: inputs.video != 'no'
-        continue-on-error: true
+      # The last published website holds every earlier options snapshot (the options pages
+      # compare today with them), so start from it.
+      - name: Fetch the published website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --quiet --depth 1 --branch gex-pages "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site 2>/dev/null || mkdir -p site
+          rm -rf site/.git
+
+      - name: Session date
+        id: s
         env:
           DATE_INPUT: ${{ inputs.date }}
+        run: echo "date=${DATE_INPUT:-$(python -c "import json; print(json.load(open('data/latest.json'))['session_date'])")}" >> "$GITHUB_OUTPUT"
+
+      # Fund positioning (CFTC, weekly). Never blocks the rest.
+      - name: Fund positioning (CFTC report)
+        continue-on-error: true
+        run: python cot.py
+
+      # S&P 500 heatmap and candle chart data. Yahoo sometimes fails for a few minutes: three tries.
+      - name: Heatmap data
+        continue-on-error: true
         run: |
-          # Always the same session as the data that was just built, never a
-          # day the video script works out on its own.
-          DATE="${DATE_INPUT:-$(python -c "import json; print(json.load(open('data/latest.json'))['session_date'])")}"
-          echo "Making the heatmap video for $DATE"
-          # Yahoo sometimes fails for a few minutes: try three times, 2 minutes apart.
           for i in 1 2 3; do
-            python heatmap_video.py --date "$DATE" && exit 0
-            echo "Video attempt $i failed"
-            [ "$i" -lt 3 ] && sleep 120
+            python heatmap_data.py --date "${{ steps.s.outputs.date }}" && exit 0
+            echo "Heatmap attempt $i failed"; [ "$i" -lt 3 ] && sleep 120
           done
           exit 1
+
+      - name: Options pages (GEX)
+        continue-on-error: true
+        run: python gex.py --date "${{ steps.s.outputs.date }}" --site site
+
+      - name: Digest brief
+        run: python make_brief.py --date "${{ steps.s.outputs.date }}"
+
+      - name: Dashboard
+        run: python build_site.py --site site
 
       - name: Save the files to the repository
         run: |
@@ -78,7 +98,7 @@ jobs:
           out = subprocess.run(["git", "diff", "--name-only", "HEAD", "--", "data"],
                                capture_output=True, text=True).stdout.split()
           for f in out:
-              if not f.endswith(".json") or f.endswith("index.json"):
+              if not f.endswith(".json") or f.endswith("index.json") or "/brief" in f:
                   continue
               old = subprocess.run(["git", "show", f"HEAD:{f}"], capture_output=True, text=True)
               if old.returncode != 0:
@@ -96,8 +116,7 @@ jobs:
           git add data
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Market data $(date -u +%Y-%m-%d)"
-          # If someone uploaded a file while this run was working, catch up
-          # with it first; try up to 3 times.
+          # If someone uploaded a file while this run was working, catch up first; up to 3 tries.
           for i in 1 2 3; do
             git pull --rebase --quiet origin main && git push && exit 0
             echo "Push failed (attempt $i); retrying in 10 s"
@@ -105,38 +124,18 @@ jobs:
           done
           exit 1
 
-      # Videos go to their own branch, "heatmap-videos", which is replaced (not
-      # added to) every day: it only ever holds the last 30 sessions, so the
-      # repository does not grow. Files on a branch have direct raw links,
-      # which Notion can fetch (it cannot follow the redirect of a Release link).
-      - name: Publish the video (keeps the last 30 sessions)
-        if: steps.video.outcome == 'success'
-        continue-on-error: true
+      # The website (dashboard + options pages) goes to its own branch, gex-pages, replaced
+      # every run so the repository does not grow. Settings > Pages serves that branch.
+      - name: Publish the website
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -e
-          BR=heatmap-videos
-          URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
-          F=$(cat video/latest.txt)
-          STEM="${F%.mp4}"
-          PUB="$RUNNER_TEMP/pub"
-          rm -rf "$PUB"
-          git clone --quiet --depth 1 --branch "$BR" "$URL" "$PUB" 2>/dev/null || mkdir -p "$PUB"
-          cp "video/$STEM.mp4" "video/$STEM.png" "$PUB/"
-          cd "$PUB"
-          rm -rf .git
-          ls heatmap-????-??-??.mp4 | sort -r | tail -n +31 | while read -r OLD; do
-            rm -f "$OLD" "${OLD%.mp4}.png"
-          done
-          cp "$STEM.mp4" heatmap-latest.mp4
-          cp "$STEM.png" heatmap-latest.png
-          printf '# Daily S&P 500 heatmap videos\n\nMade by heatmap_video.py on the main branch. Last 30 sessions; this branch is rewritten daily.\n' > README.md
-          git init --quiet -b "$BR"
+          cd site
+          git init --quiet -b gex-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit --quiet -m "Heatmap videos up to $STEM"
-          git push --quiet --force "$URL" "$BR"
-          echo "Video: https://raw.githubusercontent.com/${REPO}/${BR}/${STEM}.mp4"
+          git commit --quiet -m "Website for ${{ steps.s.outputs.date }}"
+          git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gex-pages
