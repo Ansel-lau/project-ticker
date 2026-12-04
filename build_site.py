@@ -51,7 +51,8 @@ def load_watch() -> dict:
             except ValueError:
                 trig = None
             out[w["ticker"]] = {"trigger": trig, "unit": (w.get("threshold_unit") or "").strip(),
-                                "active": (w.get("active") or "yes").strip().lower() not in ("no", "false", "0")}
+                                "active": (w.get("active") or "yes").strip().lower() not in ("no", "false", "0"),
+                                "options": (w.get("options") or "").strip()}
     return out
 
 
@@ -124,6 +125,20 @@ def details(a: dict, path: dict, g: dict, notes=None, demo: bool = False) -> dic
     }
 
 
+def no_options_reason(a: dict, w: dict, d: dict) -> str:
+    """Why this asset has no options page on this day, in one line (shown in its Options tab)."""
+    name, tk = a.get("name") or a["ticker"], a["ticker"]
+    if not (w.get("options") or "").strip():
+        return f"{name} has no listed options, so there is no options page for it."
+    g = d.get("gex")
+    if not g:
+        return "Options pages weren't made for this day. They start from 2 December 2026."
+    err = next((e for e in g.get("errors") or [] if e.startswith(f"GEX {tk} (")), "")
+    if "no expiries" in err or "no open interest" in err or "no 'options'" in err:
+        return f"{tk} has no options with open positions to read (neither Cboe nor Yahoo lists any), so there is no options page."
+    return f"The options data for {tk} couldn't be downloaded for this day, so there is no options page."
+
+
 def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | None = None,
               cot: dict | None = None, events: dict | None = None) -> dict:
     gex = (d.get("gex") or {}).get("assets") or {}
@@ -151,6 +166,7 @@ def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | Non
             "move": fmt_move(a), "mv": mv, "sigma": s, "trigger": trig, "hit": hit, "earn": earn,
             "close": a.get("close"), "spark": spark, "why": why,
             "page": f"{a['ticker']}.html" if a["ticker"] in gex else None,
+            "nopt": None if a["ticker"] in gex else no_options_reason(a, w, d),
             "mood": (gex.get(a["ticker"], {}).get("mood") or {}).get("label"),
             "x": details(a, p, gex.get(a["ticker"]) or {}, an.get("news"), demo) | {
                 "g": gates.build(a, gex.get(a["ticker"]) or {}, (hist or {}).get(a["ticker"], []),
@@ -566,6 +582,8 @@ aside{scrollbar-width:none}aside::-webkit-scrollbar{display:none}
  .xg-pills::-webkit-scrollbar{display:none}.xg-pill{flex:0 0 auto}.xg-pill{padding:5px 9px;font-size:11.5px;gap:5px}.xg-vb{grid-template-columns:104px 1fr 46px}}
 @media (prefers-reduced-motion:reduce){.xg-card,.xg-pill{transition:none}}
 .xp-frame{width:100%;height:70vh;border:0;display:block;background:transparent}
+.xp-noopt{margin:24px 4px;color:var(--muted);font-size:15px;line-height:1.5}   /* Options tab for an asset with no options page: says why */
+.xp-tabs button.xpt-none{opacity:.6}
 html.xp-open,html.xp-open body{overflow:hidden}
 [data-x]{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @media (max-width:520px){.xp{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.xp.wide{height:calc(100dvh - 20px)}.xp-t,.xp-mv b{font-size:22px}.xp-chart{height:120px}.xp-in{padding:14px 16px 16px;gap:16px}}
@@ -1483,7 +1501,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
     <div class="xp-mv"><b class="${up?'pos':'neg'}">${esc(r.move)}</b>${r.close==null?'':`<span>Close ${Number(r.close).toLocaleString(undefined,{maximumFractionDigits:2})}</span>`}${pd?`<span>vs ${esc(pd)} close</span>`:''}</div></header>
    <div class="xp-tabs" role="tablist" aria-label="${esc(r.t)} views"><i class="xp-ind" aria-hidden="true"></i>
     <button role="tab" id="xpt-b" aria-selected="true" aria-controls="xpp-b">Breakdown</button>
-    <button role="tab" id="xpt-o" aria-selected="false" aria-controls="xpp-o"${r.page?'':' disabled title="No options data for this asset"'}>Options</button></div>
+    <button role="tab" id="xpt-o" aria-selected="false" aria-controls="xpp-o"${r.page?'':' class="xpt-none"'}>Options</button></div>
    ${gstrip(r)}
    <div class="xp-tab" id="xpp-b" role="tabpanel" aria-labelledby="xpt-b">
    ${meter(r)}${tags?`<div class="tags">${tags}</div>`:''}
@@ -1497,7 +1515,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    ${grp(5,sec('Headlines',x.news&&x.news.length?`<ul class="xp-news">${x.news.map(n=>`<li class="xn"><button class="xn-h" aria-expanded="false"><span><span class="xn-m"><span class="xn-src">${esc(n.src||'News')}</span>${n.time?esc(newsTime(n.time)):''}</span><b>${esc(n.h)}</b></span><i aria-hidden="true">▾</i></button><div class="xn-b"><div><div class="xn-in">${n.s?`<p>${esc(n.s)}</p>`:`<p>No summary came with this story.</p>`}${n.w?`<div class="xn-why"><b>Why it might matter</b>${esc(n.w)}</div>`:''}${n.url?`<a class="xn-go" href="${esc(n.url)}" target="_blank" rel="noopener">Read full article${n.src?' on '+esc(n.src):''} ↗</a>`:''}</div></div></div></li>`).join('')}</ul><p class="xp-note">Leads from the news feed, not confirmed causes.</p>`:'',1))}
    </div>
    ${r.page?`<div class="xp-tab" id="xpp-o" role="tabpanel" aria-labelledby="xpt-o" hidden>
-     <iframe class="xp-frame" title="${esc(r.t)} options" loading="lazy"></iframe></div>`:''}</div>`; }
+     <iframe class="xp-frame" title="${esc(r.t)} options" loading="lazy"></iframe></div>`
+     :`<div class="xp-tab" id="xpp-o" role="tabpanel" aria-labelledby="xpt-o" hidden><p class="xp-noopt">${esc(r.nopt||'No options page for this asset on this day.')}</p></div>`}</div>`; }
  function show(src,r){ if(open) return; SFX('open'); const de=document.documentElement;
    const scrim=document.createElement('div'); scrim.className='xp-scrim';
    const shell=document.createElement('div'); shell.className='xp-shell';
@@ -1614,7 +1633,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
      pane.querySelectorAll('.xn.open').forEach(x=>{ x.classList.remove('open'); x.firstElementChild.setAttribute('aria-expanded','false'); });
      if(open){ li.classList.add('open'); b.setAttribute('aria-expanded','true'); } SFX(open?'section':'sectionClose'); });
    const tab=k=>{ pane.querySelectorAll('.xp-tabs button').forEach(b=>b.setAttribute('aria-selected',b.id==='xpt-'+k)); place();
-     pane.classList.toggle('wide',k==='o');
+     pane.classList.toggle('wide',k==='o'&&!!r.page);
      pane.querySelectorAll('.xp-tab').forEach(t=>t.hidden=t.id!=='xpp-'+k);
      // start loading only once the card has finished resizing: the options page's charts would otherwise stall the resize
      if(k==='o'&&frame&&!frame.dataset.go){ frame.dataset.go=1; setTimeout(()=>{ const th=document.documentElement.getAttribute('data-theme'); const g3=((r.x||{}).g||{}), o3=g3.opt, s3=o3&&o3.word!=='n/a'&&o3.iv!=null?encodeURIComponent(o3.word)+(g3.demo?'&ex3':''):'-'; frame.src=r.page+(r.page.includes('?')?'&':'?')+'embed'+(th==='light'||th==='dark'?'&theme='+th:'')+'&s3='+s3; },0); }
