@@ -178,11 +178,26 @@ def drop_unfinished_session(prices: pd.DataFrame) -> pd.DataFrame:
     rows dated today: Yahoo's 'close' for today would be a live mid-session price."""
     ny = datetime.now(ZoneInfo("America/New_York"))
     today = pd.Timestamp(ny.date())
-    ahead = int((prices.index > today).sum())
-    if ahead:                                   # Yahoo sometimes stamps a bar with tomorrow's date
-        log(f"{ahead} row(s) dated after today ({today.date()}) are ignored")
+    finished = (ny.hour, ny.minute) >= (16, 30)
+    ahead = prices.loc[prices.index > today]
+    if len(ahead):                              # Yahoo sometimes stamps a bar with tomorrow's date
+        if finished:
+            # After today's close, a value dated tomorrow for a symbol that has none today is today's
+            # session with the wrong date (on 3 Dec at 20:10 New York, Yahoo's SPY bar for 3 Dec came
+            # back dated 4 Dec and the run rebuilt 2 Dec). Nothing trades for tomorrow yet, so move
+            # it to today. Crypto, which already has a row today, keeps today's own value.
+            if today not in prices.index:
+                prices = pd.concat([prices, pd.DataFrame(index=[today], columns=prices.columns, dtype=float)])
+            nxt = ahead.bfill().iloc[0]
+            gap = prices.loc[today].isna() & nxt.notna()
+            if gap.any():
+                prices.loc[today, gap] = nxt[gap]
+                log(f"Yahoo dated today's close {ahead.index[0].date()} for {int(gap.sum())} symbol(s) "
+                    f"(e.g. {', '.join(list(gap[gap].index)[:5])}); moved to {today.date()}")
+            prices = prices.dropna(how="all").sort_index()
+        log(f"{len(ahead)} row(s) dated after today ({today.date()}) are ignored")
         prices = prices.loc[prices.index <= today]
-    if (ny.hour, ny.minute) >= (16, 30):
+    if finished:
         return prices
     n = int((prices.index >= today).sum())
     if n:

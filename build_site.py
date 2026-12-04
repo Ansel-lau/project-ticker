@@ -1858,6 +1858,31 @@ document.addEventListener('prl:reached', e=>{ const st=e.target;
  try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all); }catch(e){}
  scan(); })('.card,.list,.hm,.tip,.xp-shell,.xp,.xp-box,.xg-card:not(.xp-grp>.xg-card),.xp-card:not(.xp-grp>.xp-card),.xp-grp,.xn,.xn-why,.xo-reg',{'.tip':'drop-shadow(0 6px 10px rgba(0,0,0,.22))','.xp-shell':'drop-shadow(0 18px 28px rgba(0,0,0,.3))'});
 </script>
+<script>
+// The main address (the site's root page) always shows the newest session: it asks the small
+// latest.json beside it whether a newer day has been published, when the page is opened again
+// from the background and every 10 minutes, and reloads when one has. It waits while a mover
+// panel is open, so it never pulls the page out from under you. Day pages (the archive) don't jump.
+{ if (PREFIX === "") {
+  // GitHub's servers can hand out the old page for up to ~10 minutes after a new one is published:
+  // if this page was itself loaded for the newer date and is still old, only the 10-minute check
+  // tries again, so it never reloads over and over.
+  const tried = new URLSearchParams(location.search).get('v') || '';
+  let want = null, again = false;
+  const go = () => { if (!want || document.hidden || document.documentElement.classList.contains('xp-open')) return;
+    if (tried.split('.')[0] === want && !again) return;
+    location.replace(location.pathname + '?v=' + want + (again ? '.' + Date.now() : '')); };
+  const check = later => { fetch('latest.json?t=' + Date.now(), {cache: 'no-store'})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { if (j && typeof j.date === 'string' && j.date > M.date) { want = j.date; again = !!later; go(); } })
+    .catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(); go(); } });
+  addEventListener('pageshow', e => { if (e.persisted) check(); });
+  addEventListener('pointerup', () => setTimeout(go, 600), true);   // e.g. right after a panel closes
+  setInterval(() => check(true), 10 * 60 * 1000);
+  setTimeout(check, 4000);
+} }
+</script>
 </body></html>
 """
 
@@ -1933,6 +1958,9 @@ def main():
     if models:
         latest = models[-1]
         (site / "index.html").write_text(render(latest, days, "", latest["date"] + "/", heats[latest["date"]]))
+        # read by the main page to reload itself when a newer session is published
+        (site / "latest.json").write_text(json.dumps({"date": latest["date"],
+                                                     "generated_utc": f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M}"}))
     (site / ".nojekyll").write_text("")
     # sound effects (and their credits) sit beside the pages
     sfx = site / "sfx"

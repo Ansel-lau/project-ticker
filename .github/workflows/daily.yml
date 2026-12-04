@@ -45,6 +45,19 @@ jobs:
           if [ -n "$DATE_INPUT" ]; then ARGS="$ARGS --date $DATE_INPUT"; fi
           if [ -n "$BACKFILL_INPUT" ] && [ "$BACKFILL_INPUT" != "0" ]; then ARGS="$ARGS --backfill $BACKFILL_INPUT"; fi
           python daily_data.py $ARGS
+          # On a weekday evening in New York the newest session should be today's. If Yahoo hasn't
+          # got it yet, try again twice, 15 minutes apart (on a US holiday this just costs 30 minutes).
+          behind() { [ -z "$DATE_INPUT" ] && python -c "
+          import json, sys; from datetime import datetime; from zoneinfo import ZoneInfo
+          ny = datetime.now(ZoneInfo('America/New_York'))
+          late = ny.weekday() < 5 and (ny.hour, ny.minute) >= (16, 30)
+          sys.exit(0 if late and json.load(open('data/latest.json'))['session_date'] < ny.strftime('%Y-%m-%d') else 1)"; }
+          for i in 1 2; do
+            behind || break
+            echo "Today's New York session isn't in the data yet; trying again in 15 minutes"
+            sleep 900
+            python daily_data.py $ARGS
+          done
 
       # The last published website holds every earlier options snapshot (the options pages
       # compare today with them), so start from it.
