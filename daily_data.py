@@ -173,6 +173,66 @@ def refetch_stale(prices: pd.DataFrame, end: pd.Timestamp | None) -> pd.DataFram
     return prices
 
 
+def fill_todays_closes(prices: pd.DataFrame, symbols: list[str]) -> pd.DataFrame:
+    """On a weekday evening in New York, today's session must be in the data. On 3 and 4 Dec 2026
+    the 20:10 New York runs got no row for today from Yahoo's daily download for any symbol (crypto
+    included), while the same download the next morning was fine. When that happens, ask again
+    in two other ways and fill only the missing values for today:
+    1. the daily prices asked for by range (period="5d") instead of by start date;
+    2. the regular-session close from 5-minute prices: the last bar that starts before 16:00 New York.
+    """
+    import yfinance as yf
+    ny = datetime.now(ZoneInfo("America/New_York"))
+    today = pd.Timestamp(ny.date())
+    if ny.weekday() >= 5 or (ny.hour, ny.minute) < (16, 30):
+        return prices
+    cal = prices[MARKET_CALENDAR].dropna()
+    if not cal.empty and cal.index[-1] >= today:
+        return prices
+    log(f"No {today.date()} close for {MARKET_CALENDAR} in Yahoo's daily download "
+        f"(its last dates: {', '.join(str(d.date()) for d in prices.index[-3:])}); asking again")
+
+    def merge(src: pd.Series, how: str) -> pd.DataFrame:
+        nonlocal prices
+        if today not in prices.index:
+            prices = pd.concat([prices, pd.DataFrame(index=[today], columns=prices.columns, dtype=float)]).sort_index()
+        src = src.reindex(prices.columns)
+        gap = prices.loc[today].isna() & src.notna()
+        prices.loc[today, gap] = src[gap]
+        log(f"Filled {int(gap.sum())} of today's closes from {how}")
+        return prices
+
+    try:
+        raw = yf.download(symbols, period="5d", interval="1d", auto_adjust=True, progress=False,
+                          threads=True, timeout=30)
+        c = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw[["Close"]]
+        c.index = _naive(c.index)
+        c = to_daily(c)
+        log(f"Daily prices by range end on {', '.join(str(d.date()) for d in c.index[-2:])}")
+        if today in c.index and pd.notna(c.loc[today].get(MARKET_CALENDAR)):
+            merge(c.loc[today], "daily prices asked for by range")
+    except Exception as e:
+        log(f"Daily prices by range failed: {e}")
+    if today in prices.index and pd.notna(prices.loc[today, MARKET_CALENDAR]):
+        return prices.dropna(how="all")
+    try:
+        syms = [s for s in symbols if not s.startswith("fred:")]
+        raw = yf.download(syms, start=today.date(), end=(today + pd.Timedelta(days=1)).date(), interval="5m",
+                          prepost=False, auto_adjust=True, progress=False, threads=True, timeout=30)
+        c = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw[["Close"]]
+        idx = pd.DatetimeIndex(c.index)
+        c.index = (idx.tz_localize("UTC") if idx.tz is None else idx).tz_convert("America/New_York").tz_localize(None)
+        c = c[(c.index >= today) & (c.index < today + pd.Timedelta(hours=16))]
+        last = c.ffill().iloc[-1] if not c.empty else pd.Series(dtype=float)
+        if pd.notna(last.get(MARKET_CALENDAR)):
+            merge(last, "5-minute prices (last bar before 16:00 New York)")
+        else:
+            log("5-minute prices have no regular session today either")
+    except Exception as e:
+        log(f"5-minute prices failed: {e}")
+    return prices.dropna(how="all")
+
+
 def drop_unfinished_session(prices: pd.DataFrame) -> pd.DataFrame:
     """If New York's session is still open (before 4:30 pm New York time), drop
     rows dated today: Yahoo's 'close' for today would be a live mid-session price."""
@@ -190,6 +250,7 @@ def drop_unfinished_session(prices: pd.DataFrame) -> pd.DataFrame:
                 prices = pd.concat([prices, pd.DataFrame(index=[today], columns=prices.columns, dtype=float)])
             nxt = ahead.bfill().iloc[0]
             gap = prices.loc[today].isna() & nxt.notna()
+            gap &= ~gap.index.str.endswith("-USD")   # crypto days run on UTC: tomorrow's row is a new day
             if gap.any():
                 prices.loc[today, gap] = nxt[gap]
                 log(f"Yahoo dated today's close {ahead.index[0].date()} for {int(gap.sum())} symbol(s) "
@@ -728,6 +789,8 @@ def main():
         prices = download(syms, end)
         prices = refetch_stale(prices, end)
         prices = drop_unfinished_session(prices)
+        if end is None:
+            prices = fill_todays_closes(prices, syms)
     log("Price download finished")
     fix_rate_scale(prices)
     report_stale(prices)

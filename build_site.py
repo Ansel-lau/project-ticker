@@ -125,6 +125,38 @@ def details(a: dict, path: dict, g: dict, notes=None, demo: bool = False) -> dic
     }
 
 
+def auto_why(a: dict, earn) -> str | None:
+    """A first answer to "why did it move", worked out from the price split alone, for when the
+    digest's own explanation isn't on the site (the digest replies in chat and doesn't write back).
+    It never names a cause it can't see: it says how much the market and the sector explain."""
+    at = a.get("attribution") or {}
+    mv = a.get("move_pct")
+    pre = "Earnings day. " if earn else ""
+    if mv is None:
+        return None
+    if at.get("na_reason") or at.get("specific_pp") is None:
+        if "no split for" in (at.get("na_reason") or ""):
+            return None                    # rates, FX, policy, the market itself: no split to read
+        return (pre + "The market and its sector explain little of this move (no clean split), "
+                "so its own news is the likely driver. See the headlines.")
+    m, sct, x = at.get("market_pp") or 0.0, at.get("sector_pp") or 0.0, at.get("specific_pp") or 0.0
+    bits = [f"market {m:+.2f}pp ({at.get('market')})"]
+    if at.get("sector") and at.get("sector_pp") is not None:
+        bits.append(f"sector {sct:+.2f}pp ({at.get('sector')})")
+    bits.append(f"own {x:+.2f}pp")
+    shared, big = m + sct, max(abs(mv), 0.01)
+    if shared * mv > 0 and abs(shared) >= 0.7 * big and abs(x) <= 0.5 * big:
+        lead = "Mostly moved with the market" + (" and its sector" if len(bits) == 3 else "")
+    elif x * mv > 0 and abs(x) >= 0.7 * big and abs(shared) <= 0.5 * big:
+        lead = "Mostly its own move; the market" + (" and sector explain" if len(bits) == 3 else " explains") + \
+               " little, so its own news is the likely driver"
+    elif shared * mv > 0 and x * mv > 0:
+        lead = "Partly with the market" + (" and its sector" if len(bits) == 3 else "") + ", partly its own move"
+    else:
+        lead = "Pulled different ways"
+    return f"{pre}{lead}: {', '.join(bits)} of the {mv:+.2f}% move."
+
+
 def no_options_reason(a: dict, w: dict, d: dict) -> str:
     """Why this asset has no options page on this day, in one line (shown in its Options tab)."""
     name, tk = a.get("name") or a["ticker"], a["ticker"]
@@ -159,11 +191,15 @@ def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | Non
             spark = demo_spark(hash(a["ticker"] + d["session_date"]) % 10_000, mv)
         an = analysis.get(a["ticker"]) or {}
         why = an.get("why")
+        auto = False
+        if not why and not demo:
+            why = auto_why(a, earn)
+            auto = bool(why)
         if not why and demo:
             why = "Example text: the one-line reason from the daily digest appears here."
         rows.append({
             "t": a["ticker"], "name": a.get("name", a["ticker"]),
-            "move": fmt_move(a), "mv": mv, "sigma": s, "trigger": trig, "hit": hit, "earn": earn,
+            "move": fmt_move(a), "mv": mv, "sigma": s, "trigger": trig, "hit": hit, "earn": earn, "auto": auto,
             "close": a.get("close"), "spark": spark, "why": why,
             "page": f"{a['ticker']}.html" if a["ticker"] in gex else None,
             "nopt": None if a["ticker"] in gex else no_options_reason(a, w, d),
@@ -582,6 +618,7 @@ aside{scrollbar-width:none}aside::-webkit-scrollbar{display:none}
  .xg-pills::-webkit-scrollbar{display:none}.xg-pill{flex:0 0 auto}.xg-pill{padding:5px 9px;font-size:11.5px;gap:5px}.xg-vb{grid-template-columns:104px 1fr 46px}}
 @media (prefers-reduced-motion:reduce){.xg-card,.xg-pill{transition:none}}
 .xp-frame{width:100%;height:70vh;border:0;display:block;background:transparent}
+.xp-auto{margin:8px 0 0;color:var(--muted);font-size:13px}
 .xp-noopt{margin:24px 4px;color:var(--muted);font-size:15px;line-height:1.5}   /* Options tab for an asset with no options page: says why */
 .xp-tabs button.xpt-none{opacity:.6}
 html.xp-open,html.xp-open body{overflow:hidden}
@@ -990,7 +1027,7 @@ const moverStep=(r,i)=>{ const up=(r.mv??0)>=0, tag=r.page?'a':'div', href=r.pag
     <span class="prl_step_title"><span>${esc(r.t)}</span><span class="mv ${up?'pos':'neg'}" data-anm-dual-scramble data-anm-trigger="manual" data-anm-duration="0.45" data-anm-color1="ds_c1" data-anm-color2="ds_c2">${esc(r.move)}</span></span>
     <span class="prl_step_text">${esc(r.name)}</span>
     <div class="prl_step_media" data-anm-prl-media><${tag} class="card" style="--gl:var(${up?'--up':'--down'})" data-x="${esc(r.t)}"${href}>${meter(r)}${spark(r.spark,up)}
-     <p class="why ${r.why?'':'pending'}">${r.why?esc(r.why):'Analysis arrives with the 9:41 digest.'}</p>${tags?`<div class="tags">${tags}</div>`:''}</${tag}></div></div></li>`; };
+     <p class="why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:41 digest in Claude explains it.'}</p>${tags?`<div class="tags">${tags}</div>`:''}</${tag}></div></div></li>`; };
 const restRows = M.rest.map(r=>{ const tag=r.page?'a':'div', href=r.page?` href="${r.page}"`:'';
   return `<${tag} class="row" data-x="${esc(r.t)}"${href}><b>${esc(r.t)}</b><span class="nm">${esc(r.name)}</span><span class="r ${(r.mv??0)>=0?'pos':'neg'}"><span data-anm-dual-scramble data-anm-trigger="manual" data-anm-duration="0.35" data-anm-color1="ds_c1" data-anm-color2="ds_c2">${esc(r.move)}</span></span><span class="sg">${r.sigma==null?'—':Math.abs(r.sigma).toFixed(1)+'σ'}</span></${tag}>`; }).join('');
 const restStep = M.rest.length? `<li class="prl_step" data-anm-prl-step><div class="prl_step_btn">
@@ -1506,7 +1543,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    <div class="xp-tab" id="xpp-b" role="tabpanel" aria-labelledby="xpt-b">
    ${meter(r)}${tags?`<div class="tags">${tags}</div>`:''}
    ${grp(1,sec('Through the day',`${chart(r)}<div class="xp-stats">${st('Overnight',S.overnight_move_pct,S.on_thin?'thin trading':'')}${st('Pre-market',S.premarket_move_pct)}${st('Regular session',S.regular_move_from_open_pct)}${st('After-hours',S.afterhours_move_pct)}${st('Day high',S.high_vs_prev_close_pct,S.high_et)}${st('Day low',S.low_vs_prev_close_pct,S.low_et)}</div>`),
-     sec('Why it moved',`<div class="xp-box"><p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'Analysis arrives with the 9:41 digest.'}</p></div>`),
+     sec('Why it moved',`<div class="xp-box"><p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:41 digest in Claude explains it.'}</p>${r.auto?'<p class="xp-auto">Automatic, from the price split. The full research with sources is in your 9:41 digest.</p>':''}</div>`),
      sec('Where the move came from',bars(x.attr)))}
    ${grp(2,sec('Peers',x.peers&&x.peers.length?`<div class="xp-chips">${x.peers.map(p=>`<span class="xp-chip">${esc(p.t)} <b class="${cls(p.m)}">${sgn(p.m)}</b></span>`).join('')}</div>`:'',1))}
    ${grp(3,gc(r,'story'),gc(r,'cat'))}
