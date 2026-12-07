@@ -813,7 +813,8 @@ def intraday_bars(symbols: list[str], t: pd.Timestamp) -> dict:
 
 
 def clean_wicks(day: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    """High and low per bar with one-off bad prints replaced by the bar's body (see session_path)."""
+    """High and low per bar with lone spikes replaced by the bar's body; used only to flag a day's
+    extreme as a lone spike (see session_path), never to change it."""
     body_hi = day[["Open", "Close"]].max(axis=1)
     body_lo = day[["Open", "Close"]].min(axis=1)
     typical = float((day["High"] - day["Low"]).median() or 0.0)
@@ -859,16 +860,20 @@ def session_path(bars: pd.DataFrame | None, t: pd.Timestamp, prev_close: float |
         if not aft.empty and reg_close:
             out["afterhours_move_pct"] = round((float(aft["Close"].iloc[-1]) / reg_close - 1) * 100, 3)
         # Day high and low from the 30-minute bars, ignoring one-off bad prints. On 4 Dec 2026 Yahoo's
-        # BTC-USD bar at 18:00 had a low of about $41,800 while that bar opened and closed near $45,400
-        # and no exchange traded that low; the digest reported "low -20.77%". A wick that sticks out
-        # more than 5 typical bar ranges (and at least 1.5% of the price) beyond the bar's own open and
-        # close, with no neighbouring bar reaching near it, is treated as a bad print: the bar's body is used.
+        # The day's high and low are reported as traded. A wick that sticks out far beyond its bar's
+        # open and close (more than 5 typical bar ranges and at least 1.5% of the price) with no
+        # neighbouring bar near it may be a flash move or a bad print; it is kept and flagged
+        # (high_spike / low_spike) so the digest confirms it before quoting it. On 4 Dec 2026 BTC's
+        # 18:00 low near $41,700 looked like a bad print but was a real flash crash (reported by
+        # Bitcoin.com and Bloomberg), so these are no longer removed.
         hi_s, lo_s = clean_wicks(day)
-        if hi_s.attrs.get("capped") or lo_s.attrs.get("capped"):
-            out["wicks_ignored"] = int(hi_s.attrs.get("capped", 0) + lo_s.attrs.get("capped", 0))
-        hi, lo = hi_s.idxmax(), lo_s.idxmin()
-        out["high_vs_prev_close_pct"], out["high_et"] = pct(float(hi_s.max())), f"{hi:%H:%M}"
-        out["low_vs_prev_close_pct"], out["low_et"] = pct(float(lo_s.min())), f"{lo:%H:%M}"
+        hi, lo = day["High"].idxmax(), day["Low"].idxmin()
+        out["high_vs_prev_close_pct"], out["high_et"] = pct(float(day["High"].max())), f"{hi:%H:%M}"
+        out["low_vs_prev_close_pct"], out["low_et"] = pct(float(day["Low"].min())), f"{lo:%H:%M}"
+        if float(hi_s.loc[hi]) < float(day.at[hi, "High"]):
+            out["high_spike"] = True
+        if float(lo_s.loc[lo]) > float(day.at[lo, "Low"]):
+            out["low_spike"] = True
         spark, last = [], None
         for i in range(SPARK_POINTS):
             at = t4 + pd.Timedelta(minutes=30 * i)
@@ -1061,9 +1066,9 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
             hit = ROLLS.get(sym, {}).get(t)
             if hit:
                 a["roll_adjusted"] = True
-                a["notes"].append(f"Contract roll on {t.date()}: the front-month series moved {hit[0]:+.2f}% "
-                                  f"because Yahoo switched contracts; {ROLL_FUNDS[sym]} moved {hit[1]:+.2f}%, and "
-                                  "that move is used.")
+                a["notes"].append(f"Contract roll check on {t.date()}: the front-month series moved {hit[0]:+.2f}%"
+                                  f", out of line with {ROLL_FUNDS[sym]} ({hit[1]:+.2f}%): most likely Yahoo switched "
+                                  "contracts or had a bad price, so the fund's move is used.")
             else:
                 a["notes"].append(f"Front-month futures, checked against {ROLL_FUNDS[sym]} for contract rolls "
                                   "(none today).")

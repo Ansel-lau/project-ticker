@@ -107,9 +107,11 @@ def full_day_line(p: dict | None) -> str:
     if p.get("afterhours_move_pct") is not None:
         bits.append(f"after-hours {sgn(p['afterhours_move_pct'])}")
     if p.get("high_vs_prev_close_pct") is not None:
-        bits.append(f"high {sgn(p['high_vs_prev_close_pct'])} at {p.get('high_et')}")
+        bits.append(f"high {sgn(p['high_vs_prev_close_pct'])} at {p.get('high_et')}"
+                    + (" (brief spike: confirm before quoting)" if p.get("high_spike") else ""))
     if p.get("low_vs_prev_close_pct") is not None:
-        bits.append(f"low {sgn(p['low_vs_prev_close_pct'])} at {p.get('low_et')}")
+        bits.append(f"low {sgn(p['low_vs_prev_close_pct'])} at {p.get('low_et')}"
+                    + (" (brief spike: confirm before quoting)" if p.get("low_spike") else ""))
     return " · ".join(bits) if bits else "NA (no intraday bars)"
 
 
@@ -182,7 +184,8 @@ def sectors_line(day: dict) -> str:
 
 def one_line(a: dict) -> str:
     s = a.get("sigma")
-    return f"{a['ticker']} {move_text(a)}" + (f" ({s:+.1f}σ)" if s is not None else "")
+    return (f"{a['ticker']} {'about ' if a.get('estimated') else ''}{move_text(a)}"
+            + (f" ({s:+.1f}σ)" if s is not None else "") + (" (estimated)" if a.get("estimated") else ""))
 
 
 def news_lines(items: list, n: int = MAX_HEADLINES) -> list:
