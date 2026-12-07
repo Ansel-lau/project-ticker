@@ -1,0 +1,50 @@
+name: Preview a past day (no changes to the live site)
+
+# Recalculates one session with the current code and keeps the result only as a download
+# ("preview" artifact on the run page). Nothing is committed and the website is not touched,
+# so a past day's options pages are never overwritten.
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Session date YYYY-MM-DD"
+        required: true
+        default: "2026-12-04"
+
+permissions:
+  contents: read
+
+concurrency: preview
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install libraries
+        run: pip install -r requirements.txt
+
+      - name: Recalculate the day
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          D: ${{ inputs.date }}
+        run: |
+          mkdir -p preview
+          cp -r data preview/data            # earlier sessions, for the gates' history
+          cp "data/$D.json" "preview/$D-before.json" 2>/dev/null || true
+          python daily_data.py --date "$D" --out-dir preview/data
+          python make_brief.py --date "$D" --data-dir preview/data
+          mkdir -p preview/out
+          cp "preview/data/$D.json" "preview/data/brief-$D.json" preview/out/
+          cp "preview/$D-before.json" preview/out/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ inputs.date }}
+          path: preview/out
+          retention-days: 7
