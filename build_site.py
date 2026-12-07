@@ -167,10 +167,12 @@ def auto_why(a: dict, earn, trig=None) -> str | None:
     own = at.get("specific_sigma")
     if own is not None and trig:
         # same test as the digest: is the stock's own part unusual once the market and sector are out?
+        with_mkt = shared * mv > 0 and abs(shared) >= 0.5 * abs(mv)
         lead = (f"Its own part was unusual ({abs(own):.1f}\u03c3 with the market and sector taken out), "
                 "so its own news is the likely driver" if abs(own) >= trig else
                 f"Moved with the market" + (" and its sector" if len(bits) == 3 else "") +
-                f" (its own part was {abs(own):.1f}\u03c3, within its normal range)")
+                f" (its own part was {abs(own):.1f}\u03c3, within its normal range)" if with_mkt else
+                f"Partly the market; its own part ({abs(own):.1f}\u03c3) was large but within its normal range")
     elif shared * mv > 0 and abs(shared) >= 0.7 * big and abs(x) <= 0.5 * big:
         lead = "Mostly moved with the market" + (" and its sector" if len(bits) == 3 else "")
     elif x * mv > 0 and abs(x) >= 0.7 * big and abs(shared) <= 0.5 * big:

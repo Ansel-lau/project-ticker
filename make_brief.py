@@ -213,12 +213,19 @@ def own_sigma(a: dict):
 
 
 def driver(a: dict, w: dict) -> str | None:
-    """'own news' when the stock's own part (market and sector taken out) crossed the trigger,
-    'moved with the market' when only the whole move did; None when there is no split."""
+    """'own news' when the asset's own part (market and sector taken out) crossed the trigger;
+    'moved with the market' when it didn't and the market and sector account for at least half
+    of the move; 'mixed' otherwise (own part within its normal range but most of the move its
+    own, e.g. bitcoin on 4 Dec 2026: research it normally). None when there is no split."""
     own, trig = own_sigma(a), w.get("sigma_trigger")
     if own is None or trig is None:
         return None
-    return "own news" if abs(own) >= trig else "moved with the market"
+    if abs(own) >= trig:
+        return "own news"
+    at = a.get("attribution") or {}
+    mv = a.get("move_pct") or 0.0
+    shared = (at.get("market_pp") or 0.0) + (at.get("sector_pp") or 0.0)
+    return "moved with the market" if mv and shared * mv > 0 and abs(shared) >= 0.5 * abs(mv) else "mixed"
 
 
 def is_mover(a: dict, w: dict, session: str) -> list[str]:
@@ -300,8 +307,9 @@ def main():
         "read_me": "Copy the ready-made lines and numbers as they are. Movers are in full; others are one line. "
                    "web_check assets had no Yahoo price: confirm their close on the web. "
                    "driver: 'own news' = the stock's own part (market and sector taken out, own_sigma) was unusual, "
-                   "so research company news; 'moved with the market' = only the whole move was unusual, so say "
-                   "it moved with the market/sector, confirm with one search and don't hunt for a company story. "
+                   "so research company news; 'moved with the market' = its own part was normal and the market/sector "
+                   "made up at least half the move, so say so, confirm with one search and don't hunt for a company "
+                   "story; 'mixed' = own part normal but most of the move its own: research normally. "
                    "headlines[].when: only stories 'before the open' or 'during the session' can have caused the "
                    "move; 'after the close' stories may explain it but anything they report happened later; "
                    "'earlier' stories are background. A mover's notes say when a figure is estimated "
