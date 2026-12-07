@@ -1117,10 +1117,18 @@ def main():
         prices = drop_unfinished_session(prices)
         if end is None:
             prices = fill_todays_closes(prices, syms)
-        prices = align_to_us_close(prices, end)
+        try:
+            prices = align_to_us_close(prices.copy(), end)
+        except Exception as e:                  # never lose the day over a correction step
+            ALIGNED.clear()
+            log(f"16:00 pricing failed ({e}); daily closes kept")
     log("Price download finished")
     fix_rate_scale(prices)
-    prices = fix_rolls(prices)
+    try:
+        prices = fix_rolls(prices.copy())
+    except Exception as e:
+        ROLLS.clear()
+        log(f"Futures roll check failed ({e}); skipped")
     report_stale(prices)
 
     cal = prices[MARKET_CALENDAR].dropna()
@@ -1166,7 +1174,10 @@ def main():
     elif network:
         log("No FINNHUB_API_KEY set: headlines skipped")
     if network and not args.prices_csv:
-        load_earnings_days(watch, cal.index, news)
+        try:
+            load_earnings_days(watch, cal.index, news)
+        except Exception as e:
+            log(f"Earnings days unavailable ({e}); sigma uses all days")
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
