@@ -74,7 +74,7 @@ the story matters. Notes come from `analysis/<date>.json`:
 (a list in headline order, or a map keyed by the story's link or headline).
 
 ## Why it moved
-The 9:41 digest pushes `analysis/<date>.json` for each mover it researched, and the
+The 9:45 digest pushes `analysis/<date>.json` for each mover it researched, and the
 "Rebuild the website after the digest" workflow republishes the dashboard a few minutes later:
 
 ```
