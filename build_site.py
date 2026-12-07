@@ -1057,7 +1057,7 @@ const moverStep=(r,i)=>{ const up=(r.mv??0)>=0, tag=r.page?'a':'div', href=r.pag
     <span class="prl_step_title"><span>${esc(r.t)}</span><span class="mv ${up?'pos':'neg'}" data-anm-dual-scramble data-anm-trigger="manual" data-anm-duration="0.45" data-anm-color1="ds_c1" data-anm-color2="ds_c2">${esc(r.move)}</span></span>
     <span class="prl_step_text">${esc(r.name)}</span>
     <div class="prl_step_media" data-anm-prl-media><${tag} class="card" style="--gl:var(${up?'--up':'--down'})" data-x="${esc(r.t)}"${href}>${meter(r)}${spark(r.spark,up)}
-     <p class="why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:41 digest in Claude explains it.'}</p>${tags?`<div class="tags">${tags}</div>`:''}</${tag}></div></div></li>`; };
+     <p class="why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:45 digest in Claude explains it.'}</p>${tags?`<div class="tags">${tags}</div>`:''}</${tag}></div></div></li>`; };
 const restRows = M.rest.map(r=>{ const tag=r.page?'a':'div', href=r.page?` href="${r.page}"`:'';
   return `<${tag} class="row" data-x="${esc(r.t)}"${href}><b>${esc(r.t)}</b><span class="nm">${esc(r.name)}</span><span class="r ${(r.mv??0)>=0?'pos':'neg'}"><span data-anm-dual-scramble data-anm-trigger="manual" data-anm-duration="0.35" data-anm-color1="ds_c1" data-anm-color2="ds_c2">${esc(r.move)}</span></span><span class="sg">${r.sigma==null?'—':Math.abs(r.sigma).toFixed(1)+'σ'}</span></${tag}>`; }).join('');
 const restStep = M.rest.length? `<li class="prl_step" data-anm-prl-step><div class="prl_step_btn">
@@ -1573,7 +1573,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    <div class="xp-tab" id="xpp-b" role="tabpanel" aria-labelledby="xpt-b">
    ${meter(r)}${tags?`<div class="tags">${tags}</div>`:''}
    ${grp(1,sec('Through the day',`${chart(r)}<div class="xp-stats">${st('Overnight',S.overnight_move_pct,S.on_thin?'thin trading':'')}${st('Pre-market',S.premarket_move_pct)}${st('Regular session',S.regular_move_from_open_pct)}${st('After-hours',S.afterhours_move_pct)}${st('Day high',S.high_vs_prev_close_pct,S.high_et)}${st('Day low',S.low_vs_prev_close_pct,S.low_et)}</div>`),
-     sec('Why it moved',`<div class="xp-box">${r.full?fullWhy(r.full):`<p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:41 digest in Claude explains it.'}</p>${r.auto?'<p class="xp-auto">Automatic, from the price split. The digest\'s full explanation replaces this soon after 9:41.</p>':''}`}</div>`),
+     sec('Why it moved',`<div class="xp-box">${r.full?fullWhy(r.full):`<p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:45 digest in Claude explains it.'}</p>${r.auto?'<p class="xp-auto">Automatic, from the price split. The digest\'s full explanation replaces this soon after 9:45.</p>':''}`}</div>`),
      sec('Where the move came from',bars(x.attr)))}
    ${grp(2,sec('Peers',x.peers&&x.peers.length?`<div class="xp-chips">${x.peers.map(p=>`<span class="xp-chip">${esc(p.t)} <b class="${cls(p.m)}">${sgn(p.m)}</b></span>`).join('')}</div>`:'',1))}
    ${grp(3,gc(r,'story'),gc(r,'cat'))}
