@@ -102,7 +102,7 @@ def details(a: dict, path: dict, g: dict, notes=None, demo: bool = False) -> dic
         "earn": [{"date": e.get("date"), "hour": e.get("hour")} for e in (a.get("earnings") or [])][:2],
         "attr": None if not at else {
             "market": at.get("market"), "sector": at.get("sector"),
-            "m": at.get("market_pp"), "s": at.get("sector_pp"), "x": at.get("specific_pp"),
+            "m": at.get("market_pp"), "s": None if at.get("sector_fit_poor") else at.get("sector_pp"), "x": at.get("specific_pp"),
             "bm": at.get("beta_market"), "bs": at.get("beta_sector"), "r2": at.get("r2"),
             "n": at.get("observations"), "na": at.get("na_reason")},
         "path": {k: r(path.get(k)) for k in ("premarket_move_pct", "open_gap_pct", "regular_move_from_open_pct",
@@ -160,7 +160,7 @@ def auto_why(a: dict, earn) -> str | None:
                 "so its own news is the likely driver. See the headlines.")
     m, sct, x = at.get("market_pp") or 0.0, at.get("sector_pp") or 0.0, at.get("specific_pp") or 0.0
     bits = [f"market {m:+.2f}pp ({at.get('market')})"]
-    if at.get("sector") and at.get("sector_pp") is not None:
+    if at.get("sector") and at.get("sector_pp") is not None and not at.get("sector_fit_poor"):
         bits.append(f"sector {sct:+.2f}pp ({at.get('sector')})")
     bits.append(f"own {x:+.2f}pp")
     shared, big = m + sct, max(abs(mv), 0.01)

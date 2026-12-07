@@ -105,6 +105,7 @@ class Attribution:
     specific_pp: float | None = None
     beta_market: float | None = None
     beta_sector: float | None = None
+    sector_fit_poor: bool = False
     r2: float | None = None
     observations: int = 0
     interval_start: str | None = None   # previous date all series traded
@@ -180,11 +181,18 @@ def attribute(prices: pd.DataFrame, symbol: str, market: str,
     move = float(rets.loc[t, symbol]) * 100
     mkt_pp = float(bm * rets.loc[t, market]) * 100
     sec_pp = float(bs * sx_t) * 100 if sector else None
-    res.market_pp = round(mkt_pp, 1)
-    res.sector_pp = round(sec_pp, 1) if sec_pp is not None else None
-    res.specific_pp = round(move - mkt_pp - (sec_pp or 0.0), 1)
+    res.market_pp = round(mkt_pp, 2)
+    res.sector_pp = round(sec_pp, 2) if sec_pp is not None else None
+    res.specific_pp = round(move - mkt_pp - (sec_pp or 0.0), 2)
     if r2 < 0.25:
         res.notes.append("R^2 below 0.25: treat the split as rough")
+    if sector and bs < 0.15:
+        # The sector ETF adds nothing beyond the market for this asset over the past year (on 4 Dec 2026
+        # MSFT's beta to XLK-beyond-the-market was -0.03, so a -3.8% tech day showed as "sector +0.00pp").
+        # Its share is then not a real reading: flag it, and the brief prints "sector n/a".
+        res.sector_fit_poor = True
+        res.notes.append(f"{sector} explains nothing beyond the market for {symbol} (beta {bs:+.2f}): "
+                         "its sector share is not meaningful; consider another sector ETF in watchlist.csv")
     return res
 
 

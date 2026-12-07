@@ -564,6 +564,28 @@ def intraday_bars(symbols: list[str], t: pd.Timestamp) -> dict:
     return out
 
 
+def clean_wicks(day: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """High and low per bar with one-off bad prints replaced by the bar's body (see session_path)."""
+    body_hi = day[["Open", "Close"]].max(axis=1)
+    body_lo = day[["Open", "Close"]].min(axis=1)
+    typical = float((day["High"] - day["Low"]).median() or 0.0)
+    tol = max(5 * typical, 0.015 * float(day["Close"].median()))
+    def fix(ext: pd.Series, body: pd.Series, sign: int) -> pd.Series:
+        out = ext.copy()
+        capped = 0
+        for i, ts in enumerate(ext.index):
+            if sign * (ext.iloc[i] - body.iloc[i]) <= tol:
+                continue
+            near = [ext.iloc[j] for j in (i - 1, i + 1) if 0 <= j < len(ext)]
+            if any(abs(v - ext.iloc[i]) <= tol / 2 for v in near):
+                continue                       # a neighbour reached it too: a real move
+            out.iloc[i] = body.iloc[i]
+            capped += 1
+        out.attrs["capped"] = capped
+        return out
+    return fix(day["High"], body_hi, 1), fix(day["Low"], body_lo, -1)
+
+
 def session_path(bars: pd.DataFrame | None, t: pd.Timestamp, prev_close: float | None,
                  close: float | None) -> dict:
     """Where the day's moves happened, in % vs the previous close."""
@@ -588,9 +610,17 @@ def session_path(bars: pd.DataFrame | None, t: pd.Timestamp, prev_close: float |
                 out["regular_move_from_open_pct"] = round((reg_close / open_ - 1) * 100, 3)
         if not aft.empty and reg_close:
             out["afterhours_move_pct"] = round((float(aft["Close"].iloc[-1]) / reg_close - 1) * 100, 3)
-        hi, lo = day["High"].idxmax(), day["Low"].idxmin()
-        out["high_vs_prev_close_pct"], out["high_et"] = pct(float(day["High"].max())), f"{hi:%H:%M}"
-        out["low_vs_prev_close_pct"], out["low_et"] = pct(float(day["Low"].min())), f"{lo:%H:%M}"
+        # Day high and low from the 30-minute bars, ignoring one-off bad prints. On 4 Dec 2026 Yahoo's
+        # BTC-USD bar at 18:00 had a low of about $41,800 while that bar opened and closed near $45,400
+        # and no exchange traded that low; the digest reported "low -20.77%". A wick that sticks out
+        # more than 5 typical bar ranges (and at least 1.5% of the price) beyond the bar's own open and
+        # close, with no neighbouring bar reaching near it, is treated as a bad print: the bar's body is used.
+        hi_s, lo_s = clean_wicks(day)
+        if hi_s.attrs.get("capped") or lo_s.attrs.get("capped"):
+            out["wicks_ignored"] = int(hi_s.attrs.get("capped", 0) + lo_s.attrs.get("capped", 0))
+        hi, lo = hi_s.idxmax(), lo_s.idxmin()
+        out["high_vs_prev_close_pct"], out["high_et"] = pct(float(hi_s.max())), f"{hi:%H:%M}"
+        out["low_vs_prev_close_pct"], out["low_et"] = pct(float(lo_s.min())), f"{lo:%H:%M}"
         spark, last = [], None
         for i in range(SPARK_POINTS):
             at = t4 + pd.Timedelta(minutes=30 * i)
@@ -727,7 +757,7 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
                 a["attribution"] = {k: getattr(at, k) for k in (
                     "market", "sector", "move_pct", "interval_start", "market_pp",
                     "sector_pp", "specific_pp", "beta_market", "beta_sector", "r2",
-                    "observations", "na_reason", "notes")}
+                    "observations", "na_reason", "notes", "sector_fit_poor")}
                 if at.move_pct is not None and abs(at.move_pct - c["move"]) > 0.05:
                     a["notes"].append(
                         f"Split measured from {at.interval_start} (last day all benchmarks "

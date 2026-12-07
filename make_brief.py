@@ -81,7 +81,10 @@ def split_line(a: dict) -> tuple[str, bool]:
     bits = []
     if m is not None:
         bits.append(f"market {m:+.2f}pp ({at.get('market')})")
-    if s is not None:
+    if at.get("sector_fit_poor"):
+        bits.append(f"sector n/a ({at.get('sector')} fits poorly)")
+        s = None
+    elif s is not None:
         bits.append(f"sector {s:+.2f}pp ({at.get('sector')})")
     bits.append(f"specific {x:+.2f}pp")
     mv = a.get("move_pct") or 0
