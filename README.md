@@ -73,6 +73,23 @@ the story matters. Notes come from `analysis/<date>.json`:
 `{"assets": {"NBIS": {"why": "...", "news": ["note for headline 1", null, ...]}}}`
 (a list in headline order, or a map keyed by the story's link or headline).
 
+## Why it moved
+The 9:41 digest pushes `analysis/<date>.json` for each mover it researched, and the
+"Rebuild the website after the digest" workflow republishes the dashboard a few minutes later:
+
+```
+{"session_date": "2026-12-04", "assets": {"NBIS": {
+  "why": "One-sentence summary of the main driver (shown on the mover card)",
+  "drivers": [{"rank": "Primary", "label": "Earnings/guidance", "text": "...",
+               "sources": [{"name": "Motley Fool", "url": "https://..."}]},
+              {"rank": "Secondary", "label": "Spending", "text": "...", "sources": [...]}],
+  "context": "...", "confidence": {"level": "High", "reason": "..."}}}}
+```
+
+The Breakdown tab shows the drivers (with source links), context and confidence. A mover
+not written up yet shows the automatic split line; a non-mover shows "Within its normal
+range today … Not researched."
+
 ## The digest brief (`data/brief.json`, schema 2)
 Compact JSON with ready-made lines the digest copies as they are: `backdrop`,
 `sectors`, `market_options.line`, and per mover `split`, `full_day`,

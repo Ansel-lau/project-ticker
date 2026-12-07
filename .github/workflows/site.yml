@@ -1,0 +1,53 @@
+name: Rebuild the website after the digest
+
+# The 9:41 digest saves its "why it moved" write-ups to analysis/<date>.json and pushes them.
+# This rebuilds only the dashboard pages from the saved data (no new prices, options or heatmaps)
+# and republishes the site, so the write-ups appear a few minutes after the digest.
+on:
+  push:
+    branches: [main]
+    paths: ["analysis/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: daily-data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install libraries
+        run: pip install -r requirements.txt
+
+      - name: Fetch the published website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --quiet --depth 1 --branch gex-pages "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site
+          rm -rf site/.git
+
+      - name: Dashboard
+        run: python build_site.py --site site
+
+      - name: Publish the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          cd site
+          git init --quiet -b gex-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Website with the digest's write-ups ($(date -u +%Y-%m-%d))"
+          git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gex-pages

@@ -125,6 +125,25 @@ def details(a: dict, path: dict, g: dict, notes=None, demo: bool = False) -> dic
     }
 
 
+def full_why(an: dict) -> dict | None:
+    """The digest's full explanation for the Breakdown tab, cleaned to plain strings and https links:
+    ranked drivers (each with its sources), a context paragraph and the confidence line."""
+    def txt(v, n=900):
+        return v.strip()[:n] if isinstance(v, str) and v.strip() else None
+    drivers = []
+    for dr in an.get("drivers") or []:
+        if not isinstance(dr, dict) or not txt(dr.get("text")):
+            continue
+        srcs = [{"name": txt(x.get("name"), 60) or "source", "url": x["url"]} for x in dr.get("sources") or []
+                if isinstance(x, dict) and isinstance(x.get("url"), str) and x["url"].startswith("https://")][:4]
+        drivers.append({"rank": txt(dr.get("rank"), 20), "label": txt(dr.get("label"), 60),
+                        "text": txt(dr.get("text")), "sources": srcs})
+    conf = an.get("confidence") if isinstance(an.get("confidence"), dict) else {}
+    out = {"drivers": drivers[:5], "context": txt(an.get("context"), 1200),
+           "conf": txt(conf.get("level"), 12), "conf_why": txt(conf.get("reason"), 300)}
+    return out if drivers or out["context"] else None
+
+
 def auto_why(a: dict, earn) -> str | None:
     """A first answer to "why did it move", worked out from the price split alone, for when the
     digest's own explanation isn't on the site (the digest replies in chat and doesn't write back).
@@ -193,14 +212,20 @@ def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | Non
         why = an.get("why")
         auto = False
         if not why and not demo:
-            why = auto_why(a, earn)
-            auto = bool(why)
+            if not hit:
+                # not a mover: the digest doesn't research it
+                why = (f"Within its normal range today ({abs(s):.1f}σ; a mover needs {trig:g}σ). Not researched."
+                       if s is not None and trig else "No big move today. Not researched.")
+            else:
+                # a mover the digest hasn't written up (yet): the automatic split line, labelled
+                why = auto_why(a, earn)
+                auto = bool(why)
         if not why and demo:
             why = "Example text: the one-line reason from the daily digest appears here."
         rows.append({
             "t": a["ticker"], "name": a.get("name", a["ticker"]),
             "move": fmt_move(a), "mv": mv, "sigma": s, "trigger": trig, "hit": hit, "earn": earn, "auto": auto,
-            "close": a.get("close"), "spark": spark, "why": why,
+            "close": a.get("close"), "spark": spark, "why": why, "full": full_why(an),
             "page": f"{a['ticker']}.html" if a["ticker"] in gex else None,
             "nopt": None if a["ticker"] in gex else no_options_reason(a, w, d),
             "mood": (gex.get(a["ticker"], {}).get("mood") or {}).get("label"),
@@ -618,6 +643,9 @@ aside{scrollbar-width:none}aside::-webkit-scrollbar{display:none}
  .xg-pills::-webkit-scrollbar{display:none}.xg-pill{flex:0 0 auto}.xg-pill{padding:5px 9px;font-size:11.5px;gap:5px}.xg-vb{grid-template-columns:104px 1fr 46px}}
 @media (prefers-reduced-motion:reduce){.xg-card,.xg-pill{transition:none}}
 .xp-frame{width:100%;height:70vh;border:0;display:block;background:transparent}
+.xp-drv{margin:0;padding-left:22px;display:grid;gap:12px}.xp-drv p{margin:0;font-size:15px;line-height:1.5}
+.xp-src{margin-top:4px!important;font-size:13px!important}.xp-src a{color:var(--muted);text-decoration:underline}
+.xp-ctx,.xp-conf{margin:12px 0 0;font-size:15px;line-height:1.5}
 .xp-auto{margin:8px 0 0;color:var(--muted);font-size:13px}
 .xp-noopt{margin:24px 4px;color:var(--muted);font-size:15px;line-height:1.5}   /* Options tab for an asset with no options page: says why */
 .xp-tabs button.xpt-none{opacity:.6}
@@ -926,6 +954,8 @@ const SFX=(()=>{ const F={open:'open',close:'close',tab:'tab',sector:'sector',fl
    if(buf[n]){ go(n); return Promise.resolve(); } return load(n).then(()=>{ if(buf[n]) go(n); }); }; })();
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const C={up:css('--up'),down:css('--down'),muted:css('--muted'),line:css('--line'),blue:css('--blue')};
+// the digest's full "why it moved": ranked drivers with their sources, then context and confidence
+const fullWhy=f=>`<ol class="xp-drv">${f.drivers.map(d=>`<li><p>${d.rank?`<b>${esc(d.rank)}</b>${d.label?' — ':''}`:''}${d.label?`<b>${esc(d.label)}:</b> `:''}${esc(d.text)}</p>${d.sources.length?`<p class="xp-src">${d.sources.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join(' · ')}</p>`:''}</li>`).join('')}</ol>${f.context?`<p class="xp-ctx"><b>Context:</b> ${esc(f.context)}</p>`:''}${f.conf?`<p class="xp-conf"><b>Confidence: ${esc(f.conf)}</b>${f.conf_why?' — '+esc(f.conf_why):''}</p>`:''}`;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // a headline's time ("2026-11-13 14:05", UTC) as "Fri 13 Nov · 14:05 UTC"
 const newsTime=t=>{ const d=new Date(String(t).replace(' ','T')+'Z'); return isNaN(d)?t+' UTC':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})+' · '+String(t).slice(11,16)+' UTC'; };
@@ -1543,7 +1573,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    <div class="xp-tab" id="xpp-b" role="tabpanel" aria-labelledby="xpt-b">
    ${meter(r)}${tags?`<div class="tags">${tags}</div>`:''}
    ${grp(1,sec('Through the day',`${chart(r)}<div class="xp-stats">${st('Overnight',S.overnight_move_pct,S.on_thin?'thin trading':'')}${st('Pre-market',S.premarket_move_pct)}${st('Regular session',S.regular_move_from_open_pct)}${st('After-hours',S.afterhours_move_pct)}${st('Day high',S.high_vs_prev_close_pct,S.high_et)}${st('Day low',S.low_vs_prev_close_pct,S.low_et)}</div>`),
-     sec('Why it moved',`<div class="xp-box"><p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:41 digest in Claude explains it.'}</p>${r.auto?'<p class="xp-auto">Automatic, from the price split. The full research with sources is in your 9:41 digest.</p>':''}</div>`),
+     sec('Why it moved',`<div class="xp-box">${r.full?fullWhy(r.full):`<p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:41 digest in Claude explains it.'}</p>${r.auto?'<p class="xp-auto">Automatic, from the price split. The digest\'s full explanation replaces this soon after 9:41.</p>':''}`}</div>`),
      sec('Where the move came from',bars(x.attr)))}
    ${grp(2,sec('Peers',x.peers&&x.peers.length?`<div class="xp-chips">${x.peers.map(p=>`<span class="xp-chip">${esc(p.t)} <b class="${cls(p.m)}">${sgn(p.m)}</b></span>`).join('')}</div>`:'',1))}
    ${grp(3,gc(r,'story'),gc(r,'cat'))}
