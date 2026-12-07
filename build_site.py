@@ -896,15 +896,24 @@ const pdRO=('ResizeObserver' in window)?new ResizeObserver(es=>es.forEach(e=>dra
 function drawPdots(svg,again){ let d; try{ d=JSON.parse(svg.dataset.v); }catch(e){ return; }
   if(pdRO&&!again) pdRO.observe(svg);
   const W=Math.round(svg.parentElement.clientWidth); if(!W||svg.dataset.w==W) return; svg.dataset.w=W;
-  const h=92,t=16,b=8, all=d.h.concat([d.t]), lo=d.b?d.b[0]:null, hi=d.b?d.b[1]:null;
-  const y0=Math.min(...all,lo??Infinity)*.9, y1=Math.max(...all,hi??-Infinity)*1.05, y=q=>t+(h-t-b)*(1-(q-y0)/((y1-y0)||1)), n=d.h.length, x=i=>8+i*(W-24)/n;
-  const col=d.z==='put'?'var(--put)':d.z==='call'?'var(--blue)':'var(--teal)', below=hi!=null&&d.t<lo;
+  // a small line chart: the recent sessions as muted dots joined by a thin line, today's dot coloured at the
+  // right. With only a few sessions stored the points sit close together at the right instead of being
+  // scattered across the width; the shaded normal range appears once there are enough sessions.
+  const h=86,t=14,b=22, all=d.h.concat([d.t]), lo=d.b?d.b[0]:null, hi=d.b?d.b[1]:null;
+  const mn=Math.min(...all,lo??Infinity), mx=Math.max(...all,hi??-Infinity), pad=Math.max((mx-mn)*.15,.05);
+  const y0=mn-pad, y1=mx+pad, y=q=>t+(h-t-b)*(1-(q-y0)/((y1-y0)||1)), n=d.h.length;
+  const step=Math.min((W-28)/Math.max(n,1),64), x=i=>W-12-(n-i)*step;
+  const col=d.z==='put'?'var(--put)':d.z==='call'?'var(--blue)':'var(--teal)';
+  const pts=all.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   svg.setAttribute('viewBox',`0 0 ${W} ${h}`); svg.setAttribute('height',h);
-  svg.dataset.my=(d.b?(y(hi)+y(lo))/2:h/2).toFixed(1);   // where the reveal's dot starts: the middle of the normal range
-  svg.innerHTML=(d.b?`<rect x="0" y="${y(hi).toFixed(1)}" width="${W}" height="${(y(lo)-y(hi)).toFixed(1)}" rx="5" fill="var(--muted)" opacity=".1"/>`:'')
-    +d.h.map((v,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="var(--muted)" opacity=".5"/>`).join('')
-    +`<circle class="pd-t" cx="${x(n).toFixed(1)}" cy="${y(d.t).toFixed(1)}" r="7" fill="${col}" stroke="var(--panel2)" stroke-width="2.5"/>`
-    +`<text class="pd-l" x="${(x(n)-12).toFixed(1)}" y="${(below?y(d.t)+4:y(d.t)-9).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="700" fill="${col}">today</text>`;
+  svg.dataset.my=(d.b?(y(hi)+y(lo))/2:(t+h-b)/2).toFixed(1);   // where the reveal's dot starts: the middle of the normal range
+  svg.innerHTML=(d.b?`<rect x="${(x(0)-8).toFixed(1)}" y="${y(hi).toFixed(1)}" width="${(W-x(0)+4).toFixed(1)}" height="${(y(lo)-y(hi)).toFixed(1)}" rx="5" fill="var(--muted)" opacity=".1"/>`:'')
+    +`<line x1="${(x(0)-8).toFixed(1)}" x2="${W-4}" y1="${h-b+6}" y2="${h-b+6}" stroke="var(--line)" stroke-width="1"/>`
+    +`<polyline points="${pts}" fill="none" stroke="var(--muted)" stroke-width="1.5" opacity=".45"/>`
+    +d.h.map((v,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="var(--muted)" opacity=".7"/>`).join('')
+    +`<circle class="pd-t" cx="${x(n).toFixed(1)}" cy="${y(d.t).toFixed(1)}" r="6.5" fill="${col}" stroke="var(--panel2)" stroke-width="2.5"/>`
+    +`<text x="${x(0).toFixed(1)}" y="${h-2}" text-anchor="${n>1?'middle':'end'}" font-size="10.5" fill="var(--muted)">${n} session${n>1?'s':''} ago</text>`
+    +`<text class="pd-l" x="${x(n).toFixed(1)}" y="${h-2}" text-anchor="end" font-size="10.5" font-weight="700" fill="${col}">today</text>`;
   // beside the chart, the word, number and label sit centred on the shaded normal range (on the chart's middle
   // while there is no range yet); stacked above it on narrow screens, they stay where they are
   const ps=svg.closest('.xg-ps'), num=ps&&ps.querySelector('.num'), viz=svg.closest('.viz'); if(!num||!viz) return;
@@ -1502,8 +1511,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
  // The chart is drawn by drawPdots() once it is on screen, at its real width.
  function gposOpt(p){ const z=p.zone||'norm', h=(p.hist||[]).filter(v=>v!=null), word=p.word==='Building'?'Building a baseline':p.word;
    const data=esc(JSON.stringify({h,t:p.ratio,b:p.band||null,z}));
-   return `<div class="xg-ps z-${z}"><div class="num"><div class="word">${esc(word)}</div><div class="big">${(+p.ratio).toFixed(2)}</div><div class="unit">puts per call today</div></div>
-     ${h.length>=2?`<div class="viz"><svg class="xg-pdots" data-v="${data}" role="img" aria-label="Puts per call on the last ${h.length} sessions and today"></svg><div class="axl"><span>${h.length} sessions ago</span></div></div>`:''}</div>
+   return `<div class="xg-ps z-${z}"><div class="num"><div class="word">${esc(word)}</div><div class="big">${(+p.ratio).toFixed(2)}</div><div class="unit">puts traded per call today</div></div>
+     ${h.length>=2?`<div class="viz"><svg class="xg-pdots" data-v="${data}" role="img" aria-label="Puts per call on the last ${h.length} sessions and today"></svg></div>`:''}</div>
      <p class="xg-note"><b>${esc(p.lead)}</b> ${esc(p.text)}</p>`; }
  function gpos(p){ if(p.kind==='na') return `<p class="xg-note">${esc(p.text)}</p>`;
    if(p.kind==='options') return gposOpt(p);
@@ -1554,7 +1563,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    const mood=mi<0?'':`<div style="--mc:var(--m${mi})"><div class="xo-mood">${esc(o.mood)}</div><div class="xo-seg" role="img" aria-label="Options mood: ${esc(o.mood)}, on a scale from Fearful to Greedy">${XMOODS.map((m,i)=>`<div class="${i===mi?'on':''}"><i></i><span>${m}</span></div>`).join('')}</div></div>`;
    const pos=o.regime==='positive', reg=!o.regime||o.flip==null?'':`<div class="xo-reg${pos?'':' neg'}"><b>${pos?'Calm regime':'Jumpy regime'}</b><p>${pos?`Price is above the gamma flip at ${num(o.flip)}, so dealer hedging tends to lean against moves.`:`Price is below the gamma flip at ${num(o.flip)}, so dealer hedging tends to add to moves.`}</p></div>`;
    const tri=o.pw==null&&o.cw==null?'':`<div class="xo-tri"><div class="pw"><span>Put wall · floor</span><b>${num(o.pw)}</b><em>${dist(o.pw)}</em></div><div class="md"><span>Today</span><b>${num(spot)}</b><em>${o.exp==null?'':'±'+o.exp+'% expected'}</em></div><div class="cw"><span>Call wall · ceiling</span><b>${num(o.cw)}</b><em>${dist(o.cw)}</em></div></div>`;
-   const sm=[o.iv==null?'':`<span>Implied vol <b>${o.iv}%</b></span>`,o.pc_oi==null?'':`<span>Puts per call <b>${o.pc_oi}</b></span>`].join('');
+   const sm=[o.iv==null?'':`<span>Implied vol <b>${o.iv}%</b></span>`,o.pc_oi==null?'':`<span>Puts per call, open positions <b>${o.pc_oi}</b></span>`].join('');
    return mood+reg+tri+(sm?`<div class="xo-sm">${sm}</div>`:''); }
  // neighbouring sections in the same colour group share one card, split inside by plain hairlines
  const grp=(g,...p)=>{ const h=p.filter(Boolean).join(''); return h?`<div class="xp-grp" style="--gc:var(--g${g})">${h}</div>`:''; };
