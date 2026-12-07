@@ -112,7 +112,7 @@ def details(a: dict, path: dict, g: dict, notes=None, demo: bool = False) -> dic
                    "on_thin": path.get("overnight_thin"), "spark_on": path.get("spark_on")},
         "peers": [{"t": k, "m": r(v.get("move_pct"))} for k, v in (a.get("peers") or {}).items()][:6],
         # each story opens in place: the feed's own summary, plus the digest's note on why it matters
-        "news": [{"time": h.get("time_utc"), "src": h.get("source"), "h": h.get("headline"), "url": h.get("url"),
+        "news": [{"time": h.get("time_utc"), "when": h.get("when"), "src": h.get("source"), "h": h.get("headline"), "url": h.get("url"),
                   "s": h.get("summary") or (NEWS_SUMMARY_DEMO if demo else None),
                   "w": news_note(notes, i, h) or (NEWS_NOTE_DEMO if demo and i == 0 else None)}
                  for i, h in enumerate((a.get("headlines") or [])[:5])],
@@ -144,7 +144,7 @@ def full_why(an: dict) -> dict | None:
     return out if drivers or out["context"] else None
 
 
-def auto_why(a: dict, earn) -> str | None:
+def auto_why(a: dict, earn, trig=None) -> str | None:
     """A first answer to "why did it move", worked out from the price split alone, for when the
     digest's own explanation isn't on the site (the digest replies in chat and doesn't write back).
     It never names a cause it can't see: it says how much the market and the sector explain."""
@@ -164,7 +164,14 @@ def auto_why(a: dict, earn) -> str | None:
         bits.append(f"sector {sct:+.2f}pp ({at.get('sector')})")
     bits.append(f"own {x:+.2f}pp")
     shared, big = m + sct, max(abs(mv), 0.01)
-    if shared * mv > 0 and abs(shared) >= 0.7 * big and abs(x) <= 0.5 * big:
+    own = at.get("specific_sigma")
+    if own is not None and trig:
+        # same test as the digest: is the stock's own part unusual once the market and sector are out?
+        lead = (f"Its own part was unusual ({abs(own):.1f}\u03c3 with the market and sector taken out), "
+                "so its own news is the likely driver" if abs(own) >= trig else
+                f"Moved with the market" + (" and its sector" if len(bits) == 3 else "") +
+                f" (its own part was {abs(own):.1f}\u03c3, within its normal range)")
+    elif shared * mv > 0 and abs(shared) >= 0.7 * big and abs(x) <= 0.5 * big:
         lead = "Mostly moved with the market" + (" and its sector" if len(bits) == 3 else "")
     elif x * mv > 0 and abs(x) >= 0.7 * big and abs(shared) <= 0.5 * big:
         lead = "Mostly its own move; the market" + (" and sector explain" if len(bits) == 3 else " explains") + \
@@ -200,6 +207,10 @@ def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | Non
             continue
         s, trig = a.get("sigma"), w.get("trigger")
         hit = s is not None and trig is not None and abs(s) >= trig
+        own = (a.get("attribution") or {}).get("specific_sigma")
+        if not hit and own is not None and trig is not None and abs(own) >= trig \
+                and not (a.get("attribution") or {}).get("na_reason"):
+            hit = True                         # unusual own move hidden inside an ordinary total
         if w.get("unit") == "fomc" and (a.get("move_bp") or 0) != 0:
             hit = True
         earn = any(e.get("date") in (d["session_date"], a.get("prev_date")) for e in a.get("earnings") or [])
@@ -218,7 +229,7 @@ def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | Non
                        if s is not None and trig else "No big move today. Not researched.")
             else:
                 # a mover the digest hasn't written up (yet): the automatic split line, labelled
-                why = auto_why(a, earn)
+                why = auto_why(a, earn, trig)
                 auto = bool(why)
         if not why and demo:
             why = "Example text: the one-line reason from the daily digest appears here."
@@ -877,7 +888,7 @@ html.rv [data-rv]:not(.rv-done),html.rv #h1:not(.rv-done){opacity:0}
    <ol class="prl_steps" id="steps"></ol>
   </div></div>
  </section>
- <p class="note" data-rv>Ranked by sigma: the day's move divided by the asset's typical daily move over the last 60 sessions. Every asset that crossed its trigger gets its own step (at least three). Prices: Yahoo Finance; regular-session closes; sparklines 4:00–20:00 New York (a stock's panel adds the overnight session, 21:00 the evening before to 4:00, where it traded). Not investment advice.</p>
+ <p class="note" data-rv>Ranked by sigma: the day's move divided by the asset's typical daily move over the last 60 sessions (earnings days left out). Every asset that crossed its trigger gets its own step (at least three). Prices: Yahoo Finance; regular-session closes, with crypto, futures and currencies taken at 16:00 New York; sparklines 4:00–20:00 New York (a stock's panel adds the overnight session, 21:00 the evening before to 4:00, where it traded). Not investment advice.</p>
 </main></div>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js"></script>
@@ -1588,7 +1599,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    ${grp(3,gc(r,'story'),gc(r,'cat'))}
    ${grp(4,sec('Options',o?`${xopt(o,r)}${o.proxy||/SIMULATED/.test(o.src||'')?`<p class="xp-note">${esc(o.src||'')}${o.proxy?' · options from a proxy':''}</p>`:''}`:'',1),
      gc(r,'pos'))}
-   ${grp(5,sec('Headlines',x.news&&x.news.length?`<ul class="xp-news">${x.news.map(n=>`<li class="xn"><button class="xn-h" aria-expanded="false"><span><span class="xn-m"><span class="xn-src">${esc(n.src||'News')}</span>${n.time?esc(newsTime(n.time)):''}</span><b>${esc(n.h)}</b></span><i aria-hidden="true">▾</i></button><div class="xn-b"><div><div class="xn-in">${n.s?`<p>${esc(n.s)}</p>`:`<p>No summary came with this story.</p>`}${n.w?`<div class="xn-why"><b>Why it might matter</b>${esc(n.w)}</div>`:''}${n.url?`<a class="xn-go" href="${esc(n.url)}" target="_blank" rel="noopener">Read full article${n.src?' on '+esc(n.src):''} ↗</a>`:''}</div></div></div></li>`).join('')}</ul><p class="xp-note">Leads from the news feed, not confirmed causes.</p>`:'',1))}
+   ${grp(5,sec('Headlines',x.news&&x.news.length?`<ul class="xp-news">${x.news.map(n=>`<li class="xn"><button class="xn-h" aria-expanded="false"><span><span class="xn-m"><span class="xn-src">${esc(n.src||'News')}</span>${n.time?esc(newsTime(n.time)):''}${n.when?' · '+esc(n.when):''}</span><b>${esc(n.h)}</b></span><i aria-hidden="true">▾</i></button><div class="xn-b"><div><div class="xn-in">${n.s?`<p>${esc(n.s)}</p>`:`<p>No summary came with this story.</p>`}${n.w?`<div class="xn-why"><b>Why it might matter</b>${esc(n.w)}</div>`:''}${n.url?`<a class="xn-go" href="${esc(n.url)}" target="_blank" rel="noopener">Read full article${n.src?' on '+esc(n.src):''} ↗</a>`:''}</div></div></div></li>`).join('')}</ul><p class="xp-note">Leads from the news feed, not confirmed causes.</p>`:'',1))}
    </div>
    ${r.page?`<div class="xp-tab" id="xpp-o" role="tabpanel" aria-labelledby="xpt-o" hidden>
      <iframe class="xp-frame" title="${esc(r.t)} options" loading="lazy"></iframe></div>`

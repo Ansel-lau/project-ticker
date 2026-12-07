@@ -58,6 +58,20 @@ FRED_SERIES = {"DGS2": "US 2Y Treasury yield, %", "DGS10": "US 10Y Treasury yiel
                "DFII10": "US 10Y real (TIPS) yield, %",
                "DFEDTARU": "Fed funds target, upper bound, %",
                "DFEDTARL": "Fed funds target, lower bound, %"}
+# Futures checked against a fund that holds the same thing without contract rolls. When Yahoo's
+# continuous front-month series switches contract, the "move" compares two different contracts
+# (on 1 Dec 2026 Brent showed -0.9% while US crude rose +4.9%). Both are priced at 16:00 New York.
+ROLL_FUNDS = {"GC=F": "GLD", "SI=F": "SLV", "HG=F": "CPER", "BZ=F": "BNO", "CL=F": "USO", "NG=F": "UNG"}
+# Official yields that may not be published when the robot runs, and the fund used to estimate the
+# day's change until they are (SHY: 1-3 year Treasuries, whose price falls when the 2-year yield rises).
+RATE_FUNDS = {"DGS2": ("SHY", "SHY, the 1-3 year Treasury fund", 1.9)}     # fund, label, rough duration
+# Assets that trade outside US hours: priced at 16:00 New York from hourly bars, like the US benchmarks.
+US_CLOSE_SUFFIXES = ("=F", "=X", "-USD")
+US_CLOSE_EXTRA = {"DX-Y.NYB"}
+# Names a headline must mention to count as news about the company (ticker and watchlist name are added).
+NEWS_ALIASES = {"GOOG": ["Google", "Alphabet", "YouTube", "Waymo"], "META": ["Meta", "Facebook", "Instagram", "WhatsApp"],
+                "MSFT": ["Microsoft", "Azure"], "V": ["Visa"], "NBIS": ["Nebius"], "CRWV": ["CoreWeave"],
+                "NVDA": ["Nvidia"], "CHA": ["Chagee"]}
 FINNHUB = "https://finnhub.io/api/v1"
 FINNHUB_MIN_GAP = 1.1        # seconds between calls: stays under 60 calls/minute
 FINNHUB_BUDGET = 300         # stop asking Finnhub after 5 minutes in total
@@ -97,7 +111,8 @@ def load_watchlist(path: Path) -> list[dict]:
 
 
 def all_symbols(watch: list[dict]) -> list[str]:
-    syms = [MARKET_CALENDAR] + [s for _, s in BACKDROP] + list(SECTOR_ETFS)
+    syms = [MARKET_CALENDAR, "^FVX"] + [s for _, s in BACKDROP] + list(SECTOR_ETFS)
+    syms += list(ROLL_FUNDS.values()) + [f for f, _, _ in RATE_FUNDS.values()]
     for r in watch:
         syms += [r["symbol"], r["market"], r["sector"], *r["peers"]]
     return list(dict.fromkeys(s for s in syms if s and not s.startswith("fred:")))
@@ -288,9 +303,193 @@ def fix_rate_scale(prices: pd.DataFrame) -> None:
             prices[s] = prices[s] / 10
 
 
-def change(series: pd.Series, t: pd.Timestamp, kind: str):
+# ------------------------------------------------- accuracy corrections ---
+ALIGNED: set = set()          # symbols priced at 16:00 New York
+ROLLS: dict = {}              # symbol -> {date: (front-month move %, fund move %)} for adjusted roll days
+EARN_SKIP: dict = {}          # symbol -> set of session dates (earnings reactions) left out of sigma
+
+
+def needs_us_close(sym: str) -> bool:
+    return sym.endswith(US_CLOSE_SUFFIXES) or sym in US_CLOSE_EXTRA
+
+
+def align_to_us_close(prices: pd.DataFrame, end: pd.Timestamp | None) -> pd.DataFrame:
+    """Price crypto, futures and currencies at 16:00 New York on each US session, from hourly bars.
+    Yahoo's daily bar for bitcoin ends at midnight UTC (19:00/20:00 New York) and futures and
+    currencies close at other times again, so their moves did not cover the same hours as SPY's or
+    QQQ's: on 4 Dec 2026 bitcoin showed -14.0% on its UTC day while IBIT, the bitcoin fund that
+    closes at 16:00, fell 7.1%. The value used is the close of the last hourly bar that starts
+    before 16:00 (that bar ends at 16:00). A symbol keeps its daily closes if the hourly history is
+    patchy (under 90% of sessions)."""
+    import yfinance as yf
+    syms = [s for s in prices.columns if needs_us_close(s)]
+    cal = prices[MARKET_CALENDAR].dropna().index
+    if not syms or cal.empty:
+        return prices
+    today = pd.Timestamp.today().normalize()
+    start = max((end or today) - pd.Timedelta(days=640), today - pd.Timedelta(days=725))   # Yahoo keeps 730 days
+    if (end or today) - start < pd.Timedelta(days=200):
+        log("16:00 pricing skipped: the date is too far back for Yahoo's hourly prices")
+        return prices
+    raw = None
+    for i in range(3):
+        try:
+            log(f"Downloading hourly prices for {len(syms)} symbols that trade outside US hours (try {i + 1})")
+            raw = yf.download(syms, start=start.date(), end=((end or today) + pd.Timedelta(days=1)).date(),
+                              interval="60m", prepost=True, auto_adjust=True, progress=False, threads=True, timeout=30)
+            if raw is not None and not raw.empty:
+                break
+        except Exception as e:
+            log(f"Hourly prices problem: {e}")
+        time.sleep(20 * (i + 1))
+    if raw is None or raw.empty:
+        log("Hourly prices unavailable: daily closes kept for crypto, futures and currencies")
+        return prices
+    c = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw[["Close"]].set_axis(syms[:1], axis=1)
+    idx = pd.DatetimeIndex(c.index)
+    c.index = (idx.tz_localize("UTC") if idx.tz is None else idx).tz_convert("America/New_York").tz_localize(None)
+    mins = c.index.hour * 60 + c.index.minute
+    c = c[(mins >= 10 * 60) & (mins < 16 * 60)]            # bars starting 10:00-15:59 on the day
+    at16 = c.groupby(c.index.normalize()).last()           # last value per column, NaNs skipped
+    sess = cal[cal >= at16.index.min()] if len(at16) else cal[:0]
+    for s in syms:
+        if s not in at16:
+            continue
+        v = at16[s].reindex(sess)
+        recent = v.tail(300)
+        if recent.notna().mean() < 0.9:
+            log(f"  {s}: hourly prices cover only {recent.notna().mean():.0%} of sessions; daily closes kept")
+            continue
+        # sessions before the hourly history starts keep no value (mixing clocks would distort returns)
+        new = pd.Series(np.nan, index=prices.index)
+        new.loc[v.index] = v
+        last = cal[-1]
+        if pd.isna(new.get(last)) and pd.notna(prices.at[last, s]):
+            new.loc[last] = prices.at[last, s]                 # today's 16:00 bar missing: daily close, noted
+            log(f"  {s}: no 16:00 price for {last.date()}; Yahoo's daily close used for that day")
+        prices[s] = new
+        ALIGNED.add(s)
+    log(f"Priced at 16:00 New York: {', '.join(sorted(ALIGNED)) or 'none'}")
+    return prices.dropna(how="all")
+
+
+def fix_rolls(prices: pd.DataFrame) -> pd.DataFrame:
+    """Find contract-roll days in Yahoo's continuous front-month futures and use the fund's move
+    for those days. A roll day is one where the futures and the fund (both at 16:00) differ by
+    more than max(1 point, 6x their usual gap, a quarter of the fund's move); funds that hold
+    later months drift a little from the front month on big days, hence the last term. The price
+    history before the roll is rescaled so today's close stays the real price and the moves,
+    sigma and split all use clean returns."""
+    for fut, fund in ROLL_FUNDS.items():
+        if fut not in prices or fund not in prices:
+            continue
+        px = prices[[fut, fund]].dropna()
+        if len(px) < 60:
+            continue
+        r = px.pct_change().iloc[1:] * 100
+        gap = r[fut] - r[fund]
+        med = gap.rolling(120, min_periods=40).median().shift(1)
+        mad = (gap - med).abs().rolling(120, min_periods=40).median().shift(1) * 1.4826
+        thr = np.maximum(np.maximum(1.0, 6 * mad.fillna(0.5)), 0.25 * r[fund].abs())
+        flag = ((gap - med).abs() > thr) & mad.notna()        # needs 40 days of history to judge
+        if not flag.any():
+            continue
+        ROLLS[fut] = {d: (float(r.at[d, fut]), float(r.at[d, fund])) for d in flag[flag].index}
+        adj = r[fut].where(~flag, r[fund]) / 100
+        level = np.empty(len(px))
+        level[-1] = float(px[fut].iloc[-1])
+        for i in range(len(px) - 1, 0, -1):
+            level[i - 1] = level[i] / (1 + adj.iloc[i - 1])
+        new = pd.Series(np.nan, index=prices.index)
+        new.loc[px.index] = level
+        prices[fut] = new
+        log(f"  {fut}: contract roll(s) adjusted using {fund}: "
+            + ", ".join(f"{d.date()} ({a:+.2f}% vs {b:+.2f}%)" for d, (a, b) in list(ROLLS[fut].items())[-4:]))
+    return prices
+
+
+def load_earnings_days(watch: list[dict], cal: pd.DatetimeIndex, news: dict) -> None:
+    """Past earnings dates for each stock (Yahoo, plus Finnhub's calendar where it has them), turned
+    into the sessions that reacted: the report day and the session after it (a report after the
+    close moves the next day). Those sessions are left out of the stock's sigma window."""
+    import yfinance as yf
+    for r in watch:
+        if r["class"] != "stock":
+            continue
+        sym, days = r["symbol"], set()
+        try:
+            ed = yf.Ticker(sym).get_earnings_dates(limit=12)
+            for d in (ed.index if ed is not None else []):
+                ts = pd.Timestamp(d)
+                if ts.tzinfo is not None:
+                    ts = ts.tz_convert("America/New_York").tz_localize(None)
+                days.add(ts.normalize())
+        except Exception as e:
+            log(f"  {sym}: Yahoo earnings dates unavailable ({e})")
+        fe = (news.get(sym) or {}).get("earnings")
+        for e in fe if isinstance(fe, list) else []:
+            try:
+                days.add(pd.Timestamp(e.get("date")))
+            except Exception:
+                pass
+        skip = set()
+        for d in days:
+            pos = cal.searchsorted(d)                          # the report day, or the next session if closed
+            for j in (pos, pos + 1):
+                if 0 <= j < len(cal):
+                    skip.add(cal[j])
+        if skip:
+            EARN_SKIP[sym] = skip
+        time.sleep(0.5)
+    log(f"Earnings days left out of sigma: " + ", ".join(f"{k} {len(v)}" for k, v in EARN_SKIP.items()))
+
+
+def rate_estimate(sid: str, prices: pd.DataFrame, cache: dict | None, t: pd.Timestamp) -> dict | None:
+    """The day's change in an official yield, estimated from a Treasury fund, for when the official
+    figure isn't out yet (the 2-year was missing on 1, 2 and 4 Dec 2026). The fund's % move is turned
+    into basis points with the slope fitted on the past year of official changes (or the fund's
+    duration if there is no history)."""
+    fund, label, dur = RATE_FUNDS[sid]
+    if fund not in prices:
+        return None
+    f = prices[fund].dropna().loc[:t]
+    if len(f) < 2 or f.index[-1] != t:
+        return None
+    fr = f.pct_change() * 100
+    ret = float(fr.iloc[-1])
+    slope, r2, err, base = -100 / dur, None, None, None
+    got = (cache or {}).get(sid)
+    off = None
+    if got and not isinstance(got, Exception):
+        off = got[0].dropna()
+        d = (off.diff() * 100).loc[:t - pd.Timedelta(days=1)]
+        both = pd.concat([fr.rename("f"), d.rename("y")], axis=1).dropna().tail(252)
+        if len(both) >= 120:
+            coef, fit = np.polyfit(both["f"], both["y"], 1), None
+            pred = np.polyval(coef, both["f"])
+            ss = float(((both["y"] - both["y"].mean()) ** 2).sum())
+            fit = 1 - float(((both["y"] - pred) ** 2).sum()) / ss if ss else 0
+            if fit >= 0.5:
+                slope, r2 = float(coef[0]), fit
+                err = float(np.std(both["y"] - pred, ddof=1))
+        prev = off.loc[:t - pd.Timedelta(days=1)]
+        base = float(prev.iloc[-1]) if len(prev) else None
+    move = slope * ret
+    sig = None
+    if off is not None:
+        hist = (off.diff() * 100).loc[:t - pd.Timedelta(days=1)].dropna().tail(SIGMA_WINDOW)
+        sd = hist.std(ddof=1)
+        if len(hist) >= 20 and sd:
+            sig = float(move / sd)
+    return {"move_bp": move, "sigma": sig, "close": (base + move / 100) if base is not None else None,
+            "fund": fund, "fund_move_pct": ret, "r2": r2, "err_bp": err, "label": label}
+
+
+def change(series: pd.Series, t: pd.Timestamp, kind: str, skip=None):
     """Move on t vs the previous price in the asset's own series.
-    kind 'pct' -> % change; 'bp' -> basis-point change of a yield."""
+    kind 'pct' -> % change; 'bp' -> basis-point change of a yield.
+    Dates in `skip` (a stock's earnings reactions) are left out of the sigma window: one earnings
+    jump would otherwise make ordinary days look small for the next 60 sessions."""
     s = series.dropna().loc[:t]
     if len(s) < 2 or s.index[-1] != t:
         return None
@@ -299,7 +498,10 @@ def change(series: pd.Series, t: pd.Timestamp, kind: str):
     else:
         diffs = s.pct_change() * 100
     move = float(diffs.iloc[-1])
-    hist = diffs.iloc[1:-1].tail(SIGMA_WINDOW)
+    hist = diffs.iloc[1:-1]
+    if skip:
+        hist = hist[~hist.index.isin(list(skip))]
+    hist = hist.tail(SIGMA_WINDOW)
     sd = hist.std(ddof=1)
     sigma = move / sd if len(hist) >= 20 and sd and not np.isnan(sd) else None
     return {"close": float(s.iloc[-1]), "prev_date": str(s.index[-2].date()),
@@ -469,20 +671,66 @@ def load_company_news(symbol: str, first: pd.Timestamp, last: pd.Timestamp, key:
 
 def load_earnings(symbol: str, first: pd.Timestamp, last: pd.Timestamp, key: str) -> list:
     data = finnhub("calendar/earnings", {"symbol": symbol,
-                                         "from": (first - pd.Timedelta(days=4)).strftime("%Y-%m-%d"),
+                                         # 100 days back: past report dates are also left out of sigma
+                                         "from": (first - pd.Timedelta(days=100)).strftime("%Y-%m-%d"),
                                          "to": (last + pd.Timedelta(days=30)).strftime("%Y-%m-%d")}, key)
     return (data or {}).get("earningsCalendar", [])
 
 
-def headlines(items: list, t: pd.Timestamp) -> list[dict]:
+def news_names(r: dict) -> list[str]:
+    """Words that mark a story as being about this company: the ticker (3+ letters), the watchlist
+    name without its legal suffixes, and known brand names."""
+    import re
+    base = re.sub(r"\(.*?\)", "", r.get("name") or "")
+    base = re.sub(r"\b(Holdings|Holding|Group|Platforms|Inc\.?|Corp\.?|Corporation|Limited|Ltd\.?|plc|Co\.?)\b", "", base)
+    names = [base.strip()] + NEWS_ALIASES.get(r["ticker"], [])
+    if len(r["ticker"]) >= 3:
+        names.append(r["ticker"])
+    return [n for n in dict.fromkeys(names) if n]
+
+
+def news_when(ts: float, t: pd.Timestamp, prev: pd.Timestamp | None) -> str:
+    """When a story came out relative to the move: the move runs from the previous session's 16:00
+    close to this session's 16:00 close (New York)."""
+    ny = datetime.fromtimestamp(ts, timezone.utc).astimezone(ZoneInfo("America/New_York")).replace(tzinfo=None)
+    ny = pd.Timestamp(ny)
+    if ny >= t + pd.Timedelta(hours=16):
+        return "after the close"
+    if ny >= t + pd.Timedelta(hours=9.5):
+        return "during the session"
+    if prev is None or ny >= prev + pd.Timedelta(hours=16):
+        return "before the open"
+    return "earlier"
+
+
+WHEN_ORDER = {"during the session": 0, "before the open": 1, "after the close": 2, "earlier": 3}
+
+
+def headlines(items: list, t: pd.Timestamp, prev: pd.Timestamp | None = None,
+              names: list[str] | None = None) -> tuple[list[dict], int]:
+    """The stories about this company from 3 days before to the next morning, each tagged with
+    when it came out (only stories before or during the session can have caused the move), those
+    that never mention the company dropped (Finnhub's company feed includes market and other
+    companies' stories: on 4 Dec 2026 Chagee's list carried a Keurig article). Returns the list and
+    how many were dropped."""
+    import re
     lo = (t - pd.Timedelta(days=3)).timestamp()
     hi = (t + pd.Timedelta(days=1, hours=12)).timestamp()
     items = [i for i in items if lo <= i.get("datetime", 0) <= hi and i.get("headline")]
-    items = sorted(items, key=lambda x: x.get("datetime", 0), reverse=True)[:10]
-    return [{"time_utc": datetime.fromtimestamp(i["datetime"], timezone.utc).strftime("%Y-%m-%d %H:%M"),
+    dropped = 0
+    if names:
+        pat = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(n) for n in names) + r")(?![a-z])", re.I)
+        keep = [i for i in items if pat.search(f"{i.get('headline', '')} {i.get('summary', '')}")]
+        dropped = len(items) - len(keep)
+        items = keep
+    rows = [{"time_utc": datetime.fromtimestamp(i["datetime"], timezone.utc).strftime("%Y-%m-%d %H:%M"),
+             "when": news_when(i["datetime"], t, prev),
              "source": i.get("source"), "headline": i.get("headline"), "url": i.get("url"),
-             "summary": blurb(i.get("summary"))}
-            for i in items]
+             "summary": blurb(i.get("summary")), "_ts": i["datetime"]} for i in items]
+    rows.sort(key=lambda x: (WHEN_ORDER[x["when"]], -x["_ts"]))
+    for x in rows:
+        x.pop("_ts")
+    return rows[:10], dropped
 
 
 def blurb(text: str | None, limit: int = 320) -> str | None:
@@ -663,7 +911,8 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
         "sources": {"prices": "Yahoo Finance via yfinance (adjusted closes)",
                     "rates": "US Treasury and New York Fed (FRED as fallback); see each series' source",
                     "headlines": "Finnhub" if news else "not fetched"},
-        "method": {"move": "close on session_date vs the asset's previous close",
+        "method": {"move": "close on session_date vs the asset's previous close; crypto, futures and currencies "
+                           "priced at 16:00 New York; futures roll days use the matching fund's move",
                    "sigma_window_days": SIGMA_WINDOW,
                    "attribution": "two-factor OLS on the 252 common trading days before the "
                                   "session; NA if < 120 days or R^2 < 0.10",
@@ -700,6 +949,27 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
             sid = sym.split(":", 1)[1]
             f = out["fred"].get(sid)
             a["attribution"] = {"na_reason": "no split for rates, FX, policy or the market itself"}
+            est = rate_estimate(sid, prices, fred_cache, t) if sid in RATE_FUNDS and cls != "policy" else None
+            stale = False
+            if f and est and f["date"] == str(t.date()) and f["change_bp"] == 0 and "^FVX" in prices:
+                # an exact zero while the fund and the 5-year both moved: the curve wasn't updated yet
+                # (on 3 Dec 2026 the 2-year showed 0.0 bp)
+                c5 = change(prices["^FVX"], t, "bp")
+                stale = abs(est["move_bp"]) >= 3 and c5 is not None and abs(c5["move"]) >= 3
+            if est and (not f or f["date"] != str(t.date()) or stale):
+                why = ("showed no change from the day before while the 5-year yield and the fund both moved, "
+                       "so it was probably not updated yet" if stale else
+                       f"had not published {t.date()} when the robot ran" if f else "could not be downloaded in this run")
+                fit = (f"slope fitted on the past year, R\u00b2 {est['r2']:.2f}, typical error \u00b1{est['err_bp']:.1f} bp"
+                       if est["r2"] is not None else "rough rule from the fund's duration")
+                a.update({"close": est["close"], "as_of": str(t.date()), "move_bp": est["move_bp"],
+                          "sigma": est["sigma"], "estimated": True, "source": f"Estimate from {est['fund']}",
+                          "above_2_sigma": (abs(est["sigma"]) >= 2) if est["sigma"] is not None else None})
+                a["notes"].append(f"Estimated: the official {sid} yield {why}. The move is worked out from "
+                                  f"{est['label']} ({est['fund_move_pct']:+.2f}%; {fit}). Say 'about' and "
+                                  "check the official close on the web if it matters.")
+                out["assets"].append(a)
+                continue
             if not f:
                 a["notes"].append(f"Official rate data ({sid}) unavailable in this run.")
             elif cls == "policy":
@@ -728,10 +998,11 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
             continue
 
         unit = unit_for(cls, sym)
-        c = change(prices[sym], t, unit)
+        skip = EARN_SKIP.get(sym)
+        c = change(prices[sym], t, unit, skip)
         if c is None:
             a["notes"].append(f"No price on {t.date()} (holiday or not yet updated).")
-            if r["class"] in ("stock", "etf"):
+            if r["class"] in ("stock", "etf") and "." not in sym:      # ES3.SI etc. have their own holidays
                 # a US-listed asset with no price on a US session is a data failure,
                 # not a holiday: flag it so the digest falls back to the web for it
                 errors.append(f"{r['ticker']}: Yahoo has no {t.date()} price ({sym}); use web data")
@@ -753,10 +1024,10 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
             if any(x not in prices for x in (r["market"], r["sector"]) if x):
                 a["attribution"] = {"na_reason": "benchmark data missing"}
             else:
-                at = attribute(prices, sym, r["market"], r["sector"] or None, t)
+                at = attribute(prices, sym, r["market"], r["sector"] or None, t, skip)
                 a["attribution"] = {k: getattr(at, k) for k in (
                     "market", "sector", "move_pct", "interval_start", "market_pp",
-                    "sector_pp", "specific_pp", "beta_market", "beta_sector", "r2",
+                    "sector_pp", "specific_pp", "specific_sigma", "beta_market", "beta_sector", "r2",
                     "observations", "na_reason", "notes", "sector_fit_poor")}
                 if at.move_pct is not None and abs(at.move_pct - c["move"]) > 0.05:
                     a["notes"].append(
@@ -774,17 +1045,42 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
                     peers[p] = {("move_bp" if unit_for("", p) == "bp" else "move_pct"): pc["move"]}
         a["peers"] = peers
 
-        if cls == "commodity":
+        if skip:
+            n_skip = sum(1 for d in skip if t - pd.Timedelta(days=100) <= d < t)
+            if n_skip:
+                a["sigma_excludes"] = f"{n_skip} earnings-reaction session(s) left out of the 60-day range"
+        if sym in ALIGNED:
+            a["priced_at"] = "16:00 New York"
+            if cls == "crypto":
+                a["notes"].append("Crypto trades 24/7; the move runs from the previous US close (16:00 New York) "
+                                  "to this one, so it covers the same hours as the US benchmarks.")
+        elif cls == "crypto":
+            a["notes"].append("Crypto trades 24/7; hourly prices were unavailable, so the move is Yahoo's UTC "
+                              "day, which ends 3-4 hours after the US close.")
+        if sym in ROLL_FUNDS:
+            hit = ROLLS.get(sym, {}).get(t)
+            if hit:
+                a["roll_adjusted"] = True
+                a["notes"].append(f"Contract roll on {t.date()}: the front-month series moved {hit[0]:+.2f}% "
+                                  f"because Yahoo switched contracts; {ROLL_FUNDS[sym]} moved {hit[1]:+.2f}%, and "
+                                  "that move is used.")
+            else:
+                a["notes"].append(f"Front-month futures, checked against {ROLL_FUNDS[sym]} for contract rolls "
+                                  "(none today).")
+        elif cls == "commodity":
             a["notes"].append("Continuous front-month futures: check for a contract roll if "
                               "the move looks out of line with news.")
-        if cls == "crypto":
-            a["notes"].append("Crypto trades 24/7; the move is close-to-close on Yahoo's UTC "
-                              "daily bars and the latest bar may be partial.")
+        if sym.endswith(".SI"):
+            a["notes"].append("Singapore close: it trades before the US session opens, so it reacts to the "
+                              "previous US session's news.")
 
         if r["news"] == "yes" and sym in news:
             n = news[sym]
             if isinstance(n.get("news"), list):
-                a["headlines"] = headlines(n["news"], t)
+                prev = pd.Timestamp(c["prev_date"]) if c.get("prev_date") else None
+                a["headlines"], dropped = headlines(n["news"], t, prev, news_names(r))
+                if dropped:
+                    a["headlines_dropped"] = dropped
             else:
                 errors.append(f"Finnhub news {sym}: {n.get('news')}")
             if isinstance(n.get("earnings"), list):
@@ -821,8 +1117,10 @@ def main():
         prices = drop_unfinished_session(prices)
         if end is None:
             prices = fill_todays_closes(prices, syms)
+        prices = align_to_us_close(prices, end)
     log("Price download finished")
     fix_rate_scale(prices)
+    prices = fix_rolls(prices)
     report_stale(prices)
 
     cal = prices[MARKET_CALENDAR].dropna()
@@ -867,6 +1165,8 @@ def main():
         log("Finnhub headlines and earnings downloaded")
     elif network:
         log("No FINNHUB_API_KEY set: headlines skipped")
+    if network and not args.prices_csv:
+        load_earnings_days(watch, cal.index, news)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

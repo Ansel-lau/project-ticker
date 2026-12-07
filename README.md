@@ -29,11 +29,27 @@ served by GitHub Pages at `https://<your-username>.github.io/<repo>/`.
 Sigma and the split use regular-session closes; the 4:00-20:00 path is context
 for when the move happened.
 
+Accuracy checks the robot applies (added 7 Dec 2026):
+- **16:00 New York pricing:** crypto, futures and currencies are taken at 16:00 New York
+  from hourly bars, so they cover the same hours as SPY and QQQ (Yahoo's daily bitcoin bar
+  ends at midnight UTC).
+- **Futures contract rolls:** gold, silver, copper, Brent, WTI and natural gas are checked
+  against GLD, SLV, CPER, BNO, USO and UNG. On a roll day the fund's move is used and the
+  asset's notes say so.
+- **2-year yield:** when the Treasury hasn't published the day (or shows an exact zero while
+  the 5-year moved), the move is estimated from SHY and marked `estimated`.
+- **Own move:** `attribution.specific_sigma` is the stock's own part (market and sector taken
+  out) against its usual size. The brief labels movers `own news` or `moved with the market`,
+  and an unusual own move counts as a mover even when the whole move doesn't.
+- **Headlines:** each is tagged `when` (before the open, during the session, after the close,
+  earlier); stories that never mention the company are dropped.
+- **Earnings days:** a stock's earnings reactions are left out of its 60-day sigma range.
+
 ## Sources (all free)
 - Prices: Yahoo Finance via `yfinance` (unofficial; update the library if it breaks)
 - Rates: US Treasury daily yield curves and the New York Fed (FRED as a fallback).
   The 2-year yield uses the Treasury curve (`fred:DGS2`), not Yahoo's `2YY=F`,
-  which is rarely updated.
+  which is rarely updated; until the Treasury publishes, it is estimated from SHY.
 - Headlines and earnings dates: Finnhub (free key, stored as the
   `FINNHUB_API_KEY` repository secret, never in a file)
 - Option chains: Cboe delayed quotes (Yahoo as the fallback)

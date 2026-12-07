@@ -194,6 +194,8 @@ def news_lines(items: list, n: int = MAX_HEADLINES) -> list:
             continue
         seen.add(key)
         row = {"time_utc": h.get("time_utc"), "source": h.get("source"), "headline": h.get("headline")}
+        if h.get("when"):
+            row["when"] = h["when"]
         if len(out) < SUMMARIES and h.get("summary"):
             row["summary"] = h["summary"]
         out.append(row)
@@ -202,11 +204,29 @@ def news_lines(items: list, n: int = MAX_HEADLINES) -> list:
     return out
 
 
+def own_sigma(a: dict):
+    at = a.get("attribution") or {}
+    return None if at.get("na_reason") else at.get("specific_sigma")
+
+
+def driver(a: dict, w: dict) -> str | None:
+    """'own news' when the stock's own part (market and sector taken out) crossed the trigger,
+    'moved with the market' when only the whole move did; None when there is no split."""
+    own, trig = own_sigma(a), w.get("sigma_trigger")
+    if own is None or trig is None:
+        return None
+    return "own news" if abs(own) >= trig else "moved with the market"
+
+
 def is_mover(a: dict, w: dict, session: str) -> list[str]:
     why = []
     s, trig = a.get("sigma"), w.get("sigma_trigger")
+    own = own_sigma(a)
     if s is not None and trig is not None and abs(s) >= trig:
         why.append(f"|sigma| {abs(s):.2f} >= {trig:g}")
+    elif own is not None and trig is not None and abs(own) >= trig:
+        # an ordinary-looking total that hides an unusual own move (e.g. flat on a day its sector fell hard)
+        why.append(f"own move |sigma| {abs(own):.2f} >= {trig:g} (market and sector taken out)")
     if w.get("threshold_unit") == "fomc" and (a.get("move_bp") or 0) != 0:
         why.append("Fed funds changed")
     for e in a.get("earnings") or []:
@@ -256,6 +276,7 @@ def main():
         m = {"ticker": a["ticker"], "name": a.get("name"), "class": a.get("class"),
              "move": move_text(a), "sigma": r(a.get("sigma")), "sigma_trigger": w.get("sigma_trigger"),
              "close": a.get("close"), "why_included": "; ".join(why),
+             "own_sigma": r(own_sigma(a)), "driver": driver(a, w),
              "split": split, "broad_move": broad, "full_day": full_day_line(a.get("session_path")),
              "options": options_block(g), "context": gates.digest_lines(gt),
              "peers": {k: r(v.get("move_pct", v.get("move_bp"))) for k, v in (a.get("peers") or {}).items()},
@@ -274,7 +295,14 @@ def main():
         "session_date": date,
         "generated_at_utc": day.get("generated_at_utc"),
         "read_me": "Copy the ready-made lines and numbers as they are. Movers are in full; others are one line. "
-                   "web_check assets had no Yahoo price: confirm their close on the web.",
+                   "web_check assets had no Yahoo price: confirm their close on the web. "
+                   "driver: 'own news' = the stock's own part (market and sector taken out, own_sigma) was unusual, "
+                   "so research company news; 'moved with the market' = only the whole move was unusual, so say "
+                   "it moved with the market/sector, confirm with one search and don't hunt for a company story. "
+                   "headlines[].when: only stories 'before the open' or 'during the session' can have caused the "
+                   "move; 'after the close' stories may explain it but anything they report happened later; "
+                   "'earlier' stories are background. A mover's notes say when a figure is estimated "
+                   "(estimated yields: say 'about') or adjusted for a futures contract roll.",
         "dashboard": f"{args.site_url}/{date}/",
         "backdrop": backdrop_line(day),
         "sectors": sectors_line(day),

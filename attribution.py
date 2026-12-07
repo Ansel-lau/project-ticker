@@ -106,6 +106,7 @@ class Attribution:
     beta_market: float | None = None
     beta_sector: float | None = None
     sector_fit_poor: bool = False
+    specific_sigma: float | None = None  # the own part vs its usual size (market and sector taken out)
     r2: float | None = None
     observations: int = 0
     interval_start: str | None = None   # previous date all series traded
@@ -114,12 +115,16 @@ class Attribution:
 
 
 # ------------------------------------------------------------- maths -----
-def sigma_of(r: pd.Series, t: pd.Timestamp) -> float | None:
-    """Return on t divided by the stdev of the SIGMA_WINDOW returns before t."""
+def sigma_of(r: pd.Series, t: pd.Timestamp, skip=None) -> float | None:
+    """Return on t divided by the stdev of the SIGMA_WINDOW returns before t (dates in `skip`,
+    such as earnings reactions, left out of the window)."""
     r = r.dropna()
     if t not in r.index:
         return None
-    hist = r.loc[:t].iloc[:-1].tail(SIGMA_WINDOW)
+    hist = r.loc[:t].iloc[:-1]
+    if skip:
+        hist = hist[~hist.index.isin(list(skip))]
+    hist = hist.tail(SIGMA_WINDOW)
     sd = hist.std(ddof=1)
     if len(hist) < 20 or not sd or np.isnan(sd):
         return None
@@ -136,7 +141,7 @@ def ols(y: np.ndarray, X: np.ndarray):
 
 
 def attribute(prices: pd.DataFrame, symbol: str, market: str,
-              sector: str | None, date: str | pd.Timestamp | None) -> Attribution:
+              sector: str | None, date: str | pd.Timestamp | None, skip=None) -> Attribution:
     """Two-factor split of `symbol`'s return on `date` (latest common date if None)."""
     cols = [symbol, market] + ([sector] if sector else [])
     px = prices[cols].dropna()                    # dates where ALL series traded
@@ -150,7 +155,7 @@ def attribute(prices: pd.DataFrame, symbol: str, market: str,
     pos = px.index.get_loc(t)
     res.interval_start = str(px.index[pos - 1].date()) if pos > 0 else None
     res.move_pct = round(float(rets.loc[t, symbol]) * 100, 2)
-    sg = sigma_of(rets[symbol], t)
+    sg = sigma_of(rets[symbol], t, skip)
     res.sigma = round(sg, 2) if sg is not None else None
 
     window = rets.loc[:t].iloc[:-1].tail(EST_WINDOW)
@@ -165,10 +170,12 @@ def attribute(prices: pd.DataFrame, symbol: str, market: str,
         rs = window[sector].to_numpy()
         (b0, b_sm), _ = ols(rs, rm.reshape(-1, 1))
         sector_excess = rs - (b0 + b_sm * rm)
-        (_, bm, bs), r2 = ols(y, np.column_stack([rm, sector_excess]))
+        X = np.column_stack([rm, sector_excess])
+        (a0, bm, bs), r2 = ols(y, X)
         sx_t = float(rets.loc[t, sector] - (b0 + b_sm * rets.loc[t, market]))
     else:
-        (_, bm), r2 = ols(y, rm.reshape(-1, 1))
+        X = rm.reshape(-1, 1)
+        (a0, bm), r2 = ols(y, X)
         bs, sx_t = 0.0, 0.0
 
     res.r2 = round(r2, 3)
@@ -184,6 +191,18 @@ def attribute(prices: pd.DataFrame, symbol: str, market: str,
     res.market_pp = round(mkt_pp, 2)
     res.sector_pp = round(sec_pp, 2) if sec_pp is not None else None
     res.specific_pp = round(move - mkt_pp - (sec_pp or 0.0), 2)
+    # How unusual the own part was: today's leftover after the market and sector, divided by the
+    # usual size of that leftover over the last SIGMA_WINDOW days (earnings reactions left out).
+    # A stock that fell 5% on a day the market fell 3% can cross its trigger on the whole move
+    # while its own part is ordinary; this tells the two apart.
+    resid = pd.Series(y - (a0 + X @ np.array([bm, bs] if sector else [bm])), index=window.index)
+    if skip:
+        resid = resid[~resid.index.isin(list(skip))]
+    resid = resid.tail(SIGMA_WINDOW)
+    sd_own = resid.std(ddof=1)
+    if len(resid) >= 20 and sd_own and not np.isnan(sd_own):
+        own_t = float(rets.loc[t, symbol]) - (a0 + bm * float(rets.loc[t, market]) + (bs * sx_t if sector else 0.0))
+        res.specific_sigma = round(own_t / sd_own, 2)
     if r2 < 0.25:
         res.notes.append("R^2 below 0.25: treat the split as rough")
     if sector and bs < 0.15:
