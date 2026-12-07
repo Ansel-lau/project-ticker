@@ -33,6 +33,7 @@ jobs:
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           D: ${{ inputs.date }}
+          DUMP_PRICES: "70"
         run: |
           mkdir -p preview
           cp -r data preview/data            # earlier sessions, for the gates' history
@@ -42,6 +43,19 @@ jobs:
           mkdir -p preview/out
           cp "preview/data/$D.json" "preview/data/brief-$D.json" preview/out/
           cp "preview/$D-before.json" preview/out/ 2>/dev/null || true
+          cp preview/data/prices-used.csv preview/out/ 2>/dev/null || true
+
+      # The same files printed to the log, for reading with `gh run view --log`
+      # (the download link is not reachable from every place that needs it).
+      - name: Show the result
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          for f in preview/out/*; do
+            echo "=====BEGIN $(basename "$f")"
+            python -c "import gzip,base64,sys; print(base64.b64encode(gzip.compress(open(sys.argv[1],'rb').read())).decode())" "$f" | fold -w 4000
+            echo "=====END $(basename "$f")"
+          done
 
       - uses: actions/upload-artifact@v4
         with:

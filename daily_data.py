@@ -1130,6 +1130,8 @@ def main():
         ROLLS.clear()
         log(f"Futures roll check failed ({e}); skipped")
     report_stale(prices)
+    if os.environ.get("DUMP_PRICES"):                    # preview runs: keep the prices used, for checking
+        prices.tail(int(os.environ["DUMP_PRICES"])).to_csv(Path(args.out_dir) / "prices-used.csv")
 
     cal = prices[MARKET_CALENDAR].dropna()
     if end is not None:
