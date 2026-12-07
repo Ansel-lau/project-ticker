@@ -212,8 +212,8 @@ def day_model(d: dict, watch: dict, analysis: dict, demo: bool, hist: dict | Non
         why = an.get("why")
         auto = False
         if not why and not demo:
-            if not hit:
-                # not a mover: the digest doesn't research it
+            if not hit and not earn:
+                # not a mover (the digest also researches earnings days): not researched
                 why = (f"Within its normal range today ({abs(s):.1f}σ; a mover needs {trig:g}σ). Not researched."
                        if s is not None and trig else "No big move today. Not researched.")
             else:
