@@ -160,6 +160,10 @@ def completed_session(daily_close: pd.Series, want: pd.Timestamp | None) -> pd.T
         s = s[s.index < today]
     if want is not None:
         if want not in s.index:
+            # At ~20:10 New York Yahoo's daily download often has no row for the day yet (7 Dec 2026:
+            # the heatmap failed three times). The caller fills that day's closes from 5-minute bars.
+            if want == today and (ny.hour, ny.minute) >= (20, 5) and want.dayofweek < 5:
+                return want
             sys.exit(f"{want.date()} is not a completed US session in the data")
         return want
     return s.index[-1]
@@ -223,11 +227,15 @@ def build_real(date: str | None) -> dict:
     d.index = pd.DatetimeIndex(d.index).normalize()
     d = d.groupby(level=0).last()
     t = completed_session(d[INDEX], want)
+    missing_row = t not in d.index
+    if missing_row:
+        d.loc[t] = np.nan
+        d = d.sort_index()
     pos = d.index.get_loc(t)
     if pos < 1:
         sys.exit("not enough daily history")
     y = d.index[pos - 1]
-    close_t, close_y = d.loc[t], d.loc[y]
+    close_t, close_y = d.loc[t].copy(), d.loc[y]
 
     # 5-minute bars from 21:00 the evening before (t - 3h) to 20:00 (t + 20h), pre/after-hours included
     log("Downloading 5-minute bars (4:00-20:00 New York)")
@@ -235,6 +243,14 @@ def build_real(date: str | None) -> dict:
                     end=(t + pd.Timedelta(days=1)).date(), interval="5m", prepost=True)
     raw.index = _ny_naive(raw.index)
     raw = raw[(raw.index >= t - pd.Timedelta(hours=3)) & (raw.index < t + pd.Timedelta(hours=20))]
+    if missing_row:
+        # the day's 16:00 close = the last regular-session 5-minute bar (starting before 16:00)
+        reg = raw[(raw.index >= t + pd.Timedelta(hours=9.5)) & (raw.index < t + pd.Timedelta(hours=16))]
+        rc = reg["Close"] if isinstance(raw.columns, pd.MultiIndex) else None
+        if rc is None or rc[INDEX].dropna().empty:
+            sys.exit(f"{t.date()}: no daily row and no 5-minute bars yet")
+        close_t = rc.ffill().iloc[-1].reindex(d.columns)
+        log(f"No daily row for {t.date()} yet: closes taken from 5-minute bars ({int(close_t.notna().sum())} symbols)")
 
     keep, rows = [], []
     for i, s in enumerate(syms):

@@ -799,12 +799,14 @@ def intraday_bars(symbols: list[str], t: pd.Timestamp) -> dict:
     idx = pd.DatetimeIndex(raw.index)
     idx = (idx.tz_localize("UTC") if idx.tz is None else idx).tz_convert("America/New_York").tz_localize(None)
     raw.index = idx
-    raw = raw[(raw.index >= t - pd.Timedelta(hours=3)) & (raw.index < t + pd.Timedelta(hours=20))]
+    raw = raw[(raw.index >= t - pd.Timedelta(hours=16)) & (raw.index < t + pd.Timedelta(hours=20))]
     out = {}
     for s in syms:
         try:
             d = raw.xs(s, axis=1, level=1) if isinstance(raw.columns, pd.MultiIndex) else raw
             d = d[["Open", "High", "Low", "Close"]].dropna(how="any")
+            if local_session(s) is None:                   # US hours: 21:00 the evening before onwards
+                d = d[d.index >= t - pd.Timedelta(hours=3)]
             if not d.empty:
                 out[s] = d
         except KeyError:
@@ -833,6 +835,54 @@ def clean_wicks(day: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
         out.attrs["capped"] = capped
         return out
     return fix(day["High"], body_hi, 1), fix(day["Low"], body_lo, -1)
+
+
+# Markets outside the US: (suffix, time zone, label, open, close). Their day is their own session in
+# local time; on the US date t that is the session that ended before the US opened.
+LOCAL_SESSIONS = [(".SI", "Asia/Singapore", "Singapore time", "09:00", "17:00")]
+
+
+def local_session(sym: str):
+    for suf, tz, label, o, c in LOCAL_SESSIONS:
+        if sym.endswith(suf):
+            return tz, label, o, c
+    return None
+
+
+def local_path(bars: pd.DataFrame | None, t: pd.Timestamp, prev_close: float | None,
+               close: float | None, sess) -> dict:
+    """The day's path for a non-US market, in its own session and local time (ES3 on SGX: 9:00-17:00
+    Singapore time). The 4:00-20:00 New York window misses it entirely."""
+    if bars is None or bars.empty or not prev_close:
+        return {}
+    tz, label, o, c = sess
+    pct = lambda v: None if v is None or not np.isfinite(v) else round((v / prev_close - 1) * 100, 3)
+    loc = bars.copy()
+    loc.index = loc.index.tz_localize("America/New_York").tz_convert(tz).tz_localize(None)
+    op, cl = t + pd.Timedelta(o + ":00"), t + pd.Timedelta(c + ":00")
+    day = loc[(loc.index >= op) & (loc.index < cl)]
+    if day.empty:
+        return {}
+    out: dict = {"local_session": {"label": label, "open": o, "close": c}}
+    open_ = float(day["Open"].iloc[0])
+    end = close if close else float(day["Close"].iloc[-1])
+    out["open_gap_pct"] = pct(open_)
+    out["regular_move_from_open_pct"] = round((end / open_ - 1) * 100, 3)
+    hi, lo = day["High"].idxmax(), day["Low"].idxmin()
+    out["high_vs_prev_close_pct"], out["high_et"] = pct(float(day["High"].max())), f"{hi:%H:%M}"
+    out["low_vs_prev_close_pct"], out["low_et"] = pct(float(day["Low"].min())), f"{lo:%H:%M}"
+    n = int((cl - op) / pd.Timedelta(minutes=30)) + 1
+    spark, last = [], None
+    for i in range(n):
+        at = op + pd.Timedelta(minutes=30 * i)
+        done = day[day.index + pd.Timedelta(minutes=30) <= at]
+        if not done.empty:
+            last = float(done["Close"].iloc[-1])
+        elif last is None:
+            last = open_
+        spark.append(pct(last))
+    out["spark"] = spark
+    return out
 
 
 def session_path(bars: pd.DataFrame | None, t: pd.Timestamp, prev_close: float | None,
@@ -1020,7 +1070,10 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
         # when in the 23-hour day the move happened (moves in % even for yields: the path is a shape)
         if bars:
             prev = prices[sym].dropna().loc[:t]
-            sp = session_path(bars.get(sym), t, float(prev.iloc[-2]) if len(prev) > 1 else None, c["close"])
+            pc = float(prev.iloc[-2]) if len(prev) > 1 else None
+            sess = local_session(sym)
+            sp = (local_path(bars.get(sym), t, pc, c["close"], sess) if sess
+                  else session_path(bars.get(sym), t, pc, c["close"]))
             if sp:
                 a["session_path"] = sp
 
@@ -1038,6 +1091,9 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
                     a["notes"].append(
                         f"Split measured from {at.interval_start} (last day all benchmarks "
                         f"traded), so its move ({at.move_pct:+.2f}%) differs from the headline move.")
+        elif cls in ("stock", "etf", "commodity", "crypto"):
+            # e.g. ES3, which is the Singapore market (STI) itself
+            a["attribution"] = {"na_reason": "it tracks a whole market itself, so there is no market to split it against"}
         else:
             a["attribution"] = {"na_reason": "no split for rates, FX, policy or the market itself"}
 

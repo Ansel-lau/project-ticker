@@ -98,6 +98,9 @@ def full_day_line(p: dict | None) -> str:
     if not p:
         return "NA (no intraday bars)"
     bits = []
+    if p.get("local_session"):
+        L = p["local_session"]
+        bits.append(f"own session {L['open']}-{L['close']} {L['label']}, before the US open")
     if p.get("overnight_move_pct") is not None:
         bits.append(f"overnight {sgn(p['overnight_move_pct'])}" + (" (thin trading)" if p.get("overnight_thin") else ""))
     if p.get("premarket_move_pct") is not None:

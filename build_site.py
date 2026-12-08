@@ -109,7 +109,8 @@ def details(a: dict, path: dict, g: dict, notes=None, demo: bool = False) -> dic
                                               "afterhours_move_pct", "high_vs_prev_close_pct", "low_vs_prev_close_pct",
                                               "overnight_move_pct")}
                 | {"high_et": path.get("high_et"), "low_et": path.get("low_et"),
-                   "on_thin": path.get("overnight_thin"), "spark_on": path.get("spark_on")},
+                   "on_thin": path.get("overnight_thin"), "spark_on": None if path.get("local_session") else path.get("spark_on"),
+                   "local": path.get("local_session")},
         "peers": [{"t": k, "m": r(v.get("move_pct"))} for k, v in (a.get("peers") or {}).items()][:6],
         # each story opens in place: the feed's own summary, plus the digest's note on why it matters
         "news": [{"time": h.get("time_utc"), "when": h.get("when"), "src": h.get("source"), "h": h.get("headline"), "url": h.get("url"),
@@ -1444,7 +1445,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
  let open=null;
  // the day's path (4:00-20:00 New York) in % vs the previous close; derived from the spark when the robot sent no stats
  function stats(r){ const p=r.x.path||{}, sp=r.spark||[], n=sp.length; const S={...p};
-   if(n>1){ const o=Math.round(5.5/16*(n-1)), c=Math.round(12/16*(n-1)), g=v=>1+v/100;
+   if(n>1&&!p.local){ const o=Math.round(5.5/16*(n-1)), c=Math.round(12/16*(n-1)), g=v=>1+v/100;
      if(S.premarket_move_pct==null) S.premarket_move_pct=sp[o];
      if(S.regular_move_from_open_pct==null) S.regular_move_from_open_pct=(g(sp[c])/g(sp[o])-1)*100;
      if(S.afterhours_move_pct==null) S.afterhours_move_pct=(g(sp[n-1])/g(sp[c])-1)*100;
@@ -1459,6 +1460,12 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    const o=Math.round((H0+5.5)/T*(p.length-1)), c=Math.round((H0+12)/T*(p.length-1)), up=(r.mv??0)>=0, col=up?C.up:C.down;
    const pts=p.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
    const nx=on?x(nn):0;
+   const L=r.x&&r.x.path&&r.x.path.local;
+   if(L) return `<svg class="xp-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(r.t)} through the day">
+    <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${C.muted}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    <polygon points="0,${y(0)} ${pts} ${W},${y(0)}" fill="${col}" opacity=".12"/>
+    <polyline class="xp-line" points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+    <p class="xp-note">Its own session: ${esc(L.open)}–${esc(L.close)} ${esc(L.label)}, which ends before the US opens · dashed line: previous close</p>`;
    return `<svg class="xp-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(r.t)} through the day">
     ${on?`<rect x="0" y="0" width="${nx}" height="${H}" fill="${C.blue}" opacity=".07"/>`:''}<rect x="${nx}" y="0" width="${x(o)-nx}" height="${H}" fill="${C.muted}" opacity=".07"/><rect x="${x(c)}" y="0" width="${W-x(c)}" height="${H}" fill="${C.muted}" opacity=".07"/>
     <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${C.muted}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
@@ -1594,7 +1601,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    ${gstrip(r)}
    <div class="xp-tab" id="xpp-b" role="tabpanel" aria-labelledby="xpt-b">
    ${meter(r)}${tags?`<div class="tags">${tags}</div>`:''}
-   ${grp(1,sec('Through the day',`${chart(r)}<div class="xp-stats">${st('Overnight',S.overnight_move_pct,S.on_thin?'thin trading':'')}${st('Pre-market',S.premarket_move_pct)}${st('Regular session',S.regular_move_from_open_pct)}${st('After-hours',S.afterhours_move_pct)}${st('Day high',S.high_vs_prev_close_pct,S.high_et)}${st('Day low',S.low_vs_prev_close_pct,S.low_et)}</div>`),
+   ${grp(1,sec('Through the day',`${chart(r)}<div class="xp-stats">${S.local?`${st('Opening gap',S.open_gap_pct)}${st('Open to close',S.regular_move_from_open_pct)}${st('Day high',S.high_vs_prev_close_pct,S.high_et)}${st('Day low',S.low_vs_prev_close_pct,S.low_et)}`:`${st('Overnight',S.overnight_move_pct,S.on_thin?'thin trading':'')}${st('Pre-market',S.premarket_move_pct)}${st('Regular session',S.regular_move_from_open_pct)}${st('After-hours',S.afterhours_move_pct)}${st('Day high',S.high_vs_prev_close_pct,S.high_et)}${st('Day low',S.low_vs_prev_close_pct,S.low_et)}`}</div>`),
      sec('Why it moved',`<div class="xp-box">${r.full?fullWhy(r.full):`<p class="xp-why ${r.why?'':'pending'}">${r.why?esc(r.why):'No automatic split for this asset; the 9:45 digest in Claude explains it.'}</p>${r.auto?'<p class="xp-auto">Automatic, from the price split. The digest\'s full explanation replaces this soon after 9:45.</p>':''}`}</div>`),
      sec('Where the move came from',bars(x.attr)))}
    ${grp(2,sec('Peers',x.peers&&x.peers.length?`<div class="xp-chips">${x.peers.map(p=>`<span class="xp-chip">${esc(p.t)} <b class="${cls(p.m)}">${sgn(p.m)}</b></span>`).join('')}</div>`:'',1))}
