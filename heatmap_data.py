@@ -245,11 +245,12 @@ def build_real(date: str | None) -> dict:
     raw = raw[(raw.index >= t - pd.Timedelta(hours=3)) & (raw.index < t + pd.Timedelta(hours=20))]
     if missing_row:
         # the day's 16:00 close = the last regular-session 5-minute bar (starting before 16:00)
-        reg = raw[(raw.index >= t + pd.Timedelta(hours=9.5)) & (raw.index < t + pd.Timedelta(hours=16))]
-        rc = reg["Close"] if isinstance(raw.columns, pd.MultiIndex) else None
-        if rc is None or rc[INDEX].dropna().empty:
+        from closes import session_close
+        if not isinstance(raw.columns, pd.MultiIndex):
             sys.exit(f"{t.date()}: no daily row and no 5-minute bars yet")
-        close_t = rc.ffill().iloc[-1].reindex(d.columns)
+        close_t = session_close(raw["Close"], t).reindex(d.columns)
+        if pd.isna(close_t.get(INDEX)):
+            sys.exit(f"{t.date()}: no daily row and no 5-minute bars yet")
         log(f"No daily row for {t.date()} yet: closes taken from 5-minute bars ({int(close_t.notna().sum())} symbols)")
 
     keep, rows = [], []

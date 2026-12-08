@@ -115,3 +115,17 @@ Headlines come without links (the digest finds its own sources), duplicates
 removed, the first three with their summaries.
 
 The method is explained in the skill's `reference/attribution-method.md`.
+
+## When Yahoo is late (added 8 Dec 2026)
+
+At ~20:10 New York Yahoo often hasn't posted the day's daily closes. Safeguards:
+- **`closes.py`**: the one rule every step uses for a day's 4 pm close (daily row if posted,
+  else the last regular-session 5-minute bar). Prices, options pages and the heatmap all use it.
+- **`check_run.py`**: after each run, checks the data file, heatmap, options pages and movers'
+  day charts; rebuilds missing pieces (and again 20 minutes later); writes `data/health.json`,
+  which the brief passes to the digest as `robot_missing`. The run is marked failed at the end
+  (after publishing) if anything is still missing, so GitHub emails.
+- **`catchup.yml`**: 12:00 UTC Tue-Sat (7-8 am New York), fills in anything still missing before
+  the open. Options pages are only rebuilt before 9:25 New York.
+- **`tests/`** (run by `tests.yml` on every code change): each step against data with the day's
+  row missing.

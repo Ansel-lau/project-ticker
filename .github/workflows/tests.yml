@@ -1,0 +1,24 @@
+name: Tests
+
+# Runs the robot's tests whenever its code changes, including the "Yahoo hasn't posted today's
+# closes yet" cases (tests/test_missing_day_row.py). A red X on the commit means a change broke one.
+on:
+  push:
+    paths: ["**.py", "watchlist.csv", "requirements.txt", ".github/workflows/tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests

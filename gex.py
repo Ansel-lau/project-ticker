@@ -1817,6 +1817,10 @@ def main():
                 prev = {}
             if prev.get("assets"):
                 break
+        ran = {w["ticker"] for w in watch}
+        errors += [e for e in prev.get("errors") or []
+                   if not any(e.startswith(f"GEX {tk} (") for tk in ran) and e not in errors]
+        block["errors"] = errors
         kept = [tk for tk, v in (prev.get("assets") or {}).items() if tk not in summary
                 and (site / date / f"{tk}.html").exists()]
         for tk in kept:
@@ -1835,49 +1839,11 @@ def main():
         sys.exit(1)
 
 
-def _close_from_bars(sym: str, t: pd.Timestamp):
-    """The 16:00 New York close on session t from 5-minute bars (last bar starting before 16:00)."""
-    import yfinance as yf
-    try:
-        b = yf.Ticker(sym).history(period="5d", interval="5m", auto_adjust=False, timeout=20)
-        if b is None or b.empty:
-            return None
-        idx = pd.DatetimeIndex(b.index)
-        b.index = (idx.tz_convert(NY).tz_localize(None) if idx.tz is not None else idx)
-        day = b[(b.index.normalize() == t) & (b.index < t + pd.Timedelta(hours=16))
-                & (b.index >= t + pd.Timedelta(hours=9, minutes=30))]["Close"].dropna()
-        return float(day.iloc[-1]) if len(day) else None
-    except Exception as e:
-        log(f"  {sym}: 5-minute bars unavailable ({e})")
-        return None
-
-
 def _proxy_closes(sym: str, t: pd.Timestamp):
-    """Previous close and close on session t for an options symbol not in the feed."""
-    import yfinance as yf
-    try:
-        h = yf.Ticker(sym).history(period="15d", interval="1d", auto_adjust=False, timeout=20)
-        c = h["Close"].copy()
-        idx = pd.DatetimeIndex(c.index)
-        c.index = (idx.tz_convert(NY).tz_localize(None) if idx.tz is not None else idx).normalize()
-        c = c.groupby(level=0).last().dropna()
-        if t not in c.index:
-            # At ~20:10 New York Yahoo's daily history often has no row for the day yet (7 Dec 2026:
-            # GLD, CPER, USO, TLT, SHY, UUP and IBIT all failed). Use the last 5-minute bar that
-            # starts before 16:00 on the day, as daily_data.fill_todays_closes does.
-            last = _close_from_bars(sym, t)
-            if last is None:
-                return None, None
-            prev = c[c.index < t]
-            if prev.empty:
-                return None, None
-            log(f"  {sym}: no daily row for {t.date()} yet; 16:00 close taken from 5-minute bars")
-            return float(prev.iloc[-1]), last
-        pos = c.index.get_loc(t)
-        return float(c.iloc[pos - 1]), float(c.iloc[pos])
-    except Exception as e:
-        log(f"  {sym}: closes unavailable ({e})")
-        return None, None
+    """Previous close and close on session t for an options symbol not in the feed (from the
+    daily history, or 5-minute bars when Yahoo has no daily row yet: see closes.py)."""
+    from closes import last_two_closes
+    return last_two_closes(sym, t)
 
 
 if __name__ == "__main__":

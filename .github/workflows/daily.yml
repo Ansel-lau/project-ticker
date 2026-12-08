@@ -109,11 +109,26 @@ jobs:
             fi
           done
 
-      - name: Digest brief
-        run: python make_brief.py --date "${{ steps.s.outputs.date }}"
-
       - name: Dashboard
         run: python build_site.py --site site
+
+      # Is every piece there (data, heatmap, options pages, movers' day charts)? Rebuild what's
+      # missing, and once more 20 minutes later if Yahoo still hadn't got it (7 Dec 2026: the
+      # heatmap and 7 options pages failed because Yahoo hadn't posted the day's closes yet).
+      - name: Check the run (and rebuild missing pieces)
+        continue-on-error: true
+        env:
+          D: ${{ steps.s.outputs.date }}
+        run: |
+          python check_run.py --date "$D" --site site --fix
+          if python -c "import json,sys; h=json.load(open('data/health.json')); sys.exit(0 if not h['ok'] and h['fixable'] else 1)"; then
+            echo "Some pieces are still missing; trying again in 20 minutes"
+            sleep 1200
+            python check_run.py --date "$D" --site site --fix
+          fi
+
+      - name: Digest brief
+        run: python make_brief.py --date "${{ steps.s.outputs.date }}"
 
       - name: Save the files to the repository
         run: |
@@ -167,3 +182,8 @@ jobs:
           git add -A
           git commit --quiet -m "Website for ${{ steps.s.outputs.date }}"
           git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gex-pages
+
+      # Last: if anything is still missing, mark the run as failed so GitHub emails, after everything
+      # else has been saved and published. The 8 am New York catch-up run (catchup.yml) tries again.
+      - name: Fail if pieces are still missing
+        run: python check_run.py --date "${{ steps.s.outputs.date }}" --site site --strict

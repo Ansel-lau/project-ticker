@@ -230,21 +230,12 @@ def fill_todays_closes(prices: pd.DataFrame, symbols: list[str]) -> pd.DataFrame
         log(f"Daily prices by range failed: {e}")
     if today in prices.index and pd.notna(prices.loc[today, MARKET_CALENDAR]):
         return prices.dropna(how="all")
-    try:
-        syms = [s for s in symbols if not s.startswith("fred:")]
-        raw = yf.download(syms, start=today.date(), end=(today + pd.Timedelta(days=1)).date(), interval="5m",
-                          prepost=False, auto_adjust=True, progress=False, threads=True, timeout=30)
-        c = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw[["Close"]]
-        idx = pd.DatetimeIndex(c.index)
-        c.index = (idx.tz_localize("UTC") if idx.tz is None else idx).tz_convert("America/New_York").tz_localize(None)
-        c = c[(c.index >= today) & (c.index < today + pd.Timedelta(hours=16))]
-        last = c.ffill().iloc[-1] if not c.empty else pd.Series(dtype=float)
-        if pd.notna(last.get(MARKET_CALENDAR)):
-            merge(last, "5-minute prices (last bar before 16:00 New York)")
-        else:
-            log("5-minute prices have no regular session today either")
-    except Exception as e:
-        log(f"5-minute prices failed: {e}")
+    from closes import fetch_session_close           # the same rule as every other step
+    last = fetch_session_close(symbols, today)
+    if pd.notna(last.get(MARKET_CALENDAR)):
+        merge(last, "5-minute prices (last bar before 16:00 New York)")
+    else:
+        log("5-minute prices have no regular session today either")
     return prices.dropna(how="all")
 
 

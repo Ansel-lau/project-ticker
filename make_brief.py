@@ -249,6 +249,14 @@ def is_mover(a: dict, w: dict, session: str) -> list[str]:
     return why
 
 
+def health_missing(d: Path, date: str) -> list:
+    try:
+        h = json.loads((d / "health.json").read_text())
+        return h.get("missing") or [] if h.get("session_date") == date else []
+    except Exception:
+        return []
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date")
@@ -316,7 +324,8 @@ def main():
                    "headlines[].when: only stories 'before the open' or 'during the session' can have caused the "
                    "move; 'after the close' stories may explain it but anything they report happened later; "
                    "'earlier' stories are background. A mover's notes say when a figure is estimated "
-                   "(estimated yields: say 'about') or adjusted for a futures contract roll.",
+                   "(estimated yields: say 'about') or adjusted for a futures contract roll. "
+                   "robot_missing: pieces the robot couldn't build (say so in one line; don't guess them).",
         "dashboard": f"{args.site_url}/{date}/",
         "backdrop": backdrop_line(day),
         "sectors": sectors_line(day),
@@ -326,6 +335,8 @@ def main():
         "web_check": web_check,
         "market_news": news_lines(day.get("market_news"), 8),
         "errors": (day.get("errors") or []) + (gex.get("errors") or []),
+        # pieces of the website still missing after the robot's own retries (check_run.py)
+        "robot_missing": health_missing(d, date),
     }
     txt = json.dumps(brief, separators=(",", ":"), ensure_ascii=False)
     (d / f"brief-{date}.json").write_text(txt)

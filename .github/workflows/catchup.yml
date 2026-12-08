@@ -1,0 +1,110 @@
+name: Catch-up before the US open
+
+# Runs about 7-8 am New York (12:00 UTC), Tuesday to Saturday, before the 9:30 open. It fills in
+# whatever last evening's run couldn't build (by morning Yahoo has posted every close): a missing
+# data file, the heatmap, options pages (only before 9:25 New York: after the open the option chains
+# describe a new day). When everything is already there it stops after the check.
+# GitHub's schedule can run late; check_run.py refuses to rebuild options pages after 9:25.
+on:
+  schedule:
+    - cron: "0 12 * * 2-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: daily-data
+
+jobs:
+  catchup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install libraries
+        run: pip install -r requirements.txt
+
+      - name: Fetch the published website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --quiet --depth 1 --branch gex-pages "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site 2>/dev/null || mkdir -p site
+          rm -rf site/.git
+
+      # Last evening's run didn't produce the day at all: build it now.
+      - name: Data file (only if last evening's is missing)
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: |
+          if python -c "
+          import json, sys, pandas as pd; from datetime import datetime; from zoneinfo import ZoneInfo
+          today = pd.Timestamp(datetime.now(ZoneInfo('America/New_York')).date())
+          last_weekday = today - pd.offsets.BDay(1)
+          sys.exit(0 if pd.Timestamp(json.load(open('data/latest.json'))['session_date']) < last_weekday else 1)"; then
+            echo "Last evening's data file is missing: building it"
+            BEFORE=$(python -c "import json; print(json.load(open('data/latest.json'))['session_date'])")
+            python daily_data.py
+            AFTER=$(python -c "import json; print(json.load(open('data/latest.json'))['session_date'])")
+            # a US holiday: no new session, so keep the saved files (they hold the options summary)
+            if [ "$BEFORE" = "$AFTER" ]; then echo "No new session (holiday?)"; git checkout -- data; fi
+          else
+            echo "Data file is there"
+          fi
+
+      - name: Session date
+        id: s
+        run: echo "date=$(python -c "import json; print(json.load(open('data/latest.json'))['session_date'])")" >> "$GITHUB_OUTPUT"
+
+      - name: Check and rebuild missing pieces
+        id: c
+        env:
+          D: ${{ steps.s.outputs.date }}
+        run: |
+          python check_run.py --date "$D" --site site
+          if python -c "import json,sys; sys.exit(0 if json.load(open('data/health.json'))['ok'] else 1)"; then
+            echo "Everything is there; nothing to do"
+            echo "work=no" >> "$GITHUB_OUTPUT"
+          else
+            python check_run.py --date "$D" --site site --fix
+            python make_brief.py --date "$D"
+            python build_site.py --site site
+            echo "work=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the files to the repository
+        if: steps.c.outputs.work == 'yes'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Catch-up for ${{ steps.s.outputs.date }}"
+          for i in 1 2 3; do
+            git pull --rebase --quiet origin main && git push && exit 0
+            sleep 10
+          done
+          exit 1
+
+      - name: Publish the website
+        if: steps.c.outputs.work == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          cd site
+          git init --quiet -b gex-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Website for ${{ steps.s.outputs.date }} (catch-up)"
+          git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gex-pages
+
+      - name: Fail if pieces are still missing
+        if: steps.c.outputs.work == 'yes'
+        run: python check_run.py --date "${{ steps.s.outputs.date }}" --site site --strict
