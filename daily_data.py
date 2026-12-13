@@ -71,7 +71,7 @@ US_CLOSE_EXTRA = {"DX-Y.NYB"}
 # Names a headline must mention to count as news about the company (ticker and watchlist name are added).
 NEWS_ALIASES = {"GOOG": ["Google", "Alphabet", "YouTube", "Waymo"], "META": ["Meta", "Facebook", "Instagram", "WhatsApp"],
                 "MSFT": ["Microsoft", "Azure"], "V": ["Visa"], "NBIS": ["Nebius"], "CRWV": ["CoreWeave"],
-                "NVDA": ["Nvidia"], "CHA": ["Chagee"]}
+                "NVDA": ["Nvidia"], "CHA": ["Chagee"], "GRAB": ["Grab", "GrabPay", "GrabFood", "GXS"]}
 FINNHUB = "https://finnhub.io/api/v1"
 FINNHUB_MIN_GAP = 1.1        # seconds between calls: stays under 60 calls/minute
 FINNHUB_BUDGET = 300         # stop asking Finnhub after 5 minutes in total
@@ -710,7 +710,9 @@ def headlines(items: list, t: pd.Timestamp, prev: pd.Timestamp | None = None,
     items = [i for i in items if lo <= i.get("datetime", 0) <= hi and i.get("headline")]
     dropped = 0
     if names:
-        pat = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(n) for n in names) + r")(?![a-z])", re.I)
+        # case-sensitive (each name also in capitals): "Grab" the company, not "grab" the verb
+        forms = list(dict.fromkeys(names + [n.upper() for n in names]))
+        pat = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(n) for n in forms) + r")(?![a-z])")
         keep = [i for i in items if pat.search(f"{i.get('headline', '')} {i.get('summary', '')}")]
         dropped = len(items) - len(keep)
         items = keep
