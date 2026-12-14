@@ -86,7 +86,70 @@ NEWS_QUERIES = {
     "BUG": '"cybersecurity stocks" OR "Global X Cybersecurity" OR "cybersecurity ETF"',
     "CHA": '"Chagee"',
     "GRAB": '"Grab Holdings" OR "Grab shares" OR "Grab stock"',
+    "SPY": '"stock market" OR "Wall Street" OR "S&P 500"',
+    "GOLD": '"gold prices" OR "gold price" OR bullion',
+    "COPPER": '"copper prices" OR "copper price" OR "LME copper" OR "Comex copper"',
+    "OIL": '"oil prices" OR "Brent crude" OR "crude oil" OR OPEC',
+    "US10Y": '"Treasury yields" OR "10-year Treasury" OR "bond market"',
+    "US2Y": '"Treasury yields" OR "2-year Treasury" OR "two-year yield"',
+    "FEDFUNDS": '"Federal Reserve" OR "Fed rate" OR FOMC OR Powell',
+    "DXY": '"US dollar" OR "dollar index" OR greenback',
+    "USDSGD": '"Singapore dollar" OR "Monetary Authority of Singapore" OR "MAS policy"',
+    "BTC": 'bitcoin OR "crypto market"',
 }
+# A Google News story only counts if its headline has one of these words (the search can match
+# words deep in the article), so "Gold" headlines are about gold. Stocks use their names instead.
+NEWS_KEYWORDS = {
+    "ES3": ["STI", "Straits Times Index", "Singapore shares", "Singapore stocks", "SGX", "Singapore market"],
+    "SCHD": ["SCHD", "dividend"],
+    "VEA": ["developed market", "developed-market", "international stocks", "Europe", "European", "Japan",
+            "Nikkei", "Stoxx", "FTSE", "DAX"],
+    "BUG": ["cyber", "security", "hack", "ransomware"],
+    "SPY": ["stock", "stocks", "Wall Street", "S&P", "Dow", "Nasdaq", "equities", "market"],
+    "GOLD": ["gold", "bullion"],
+    "COPPER": ["copper"],
+    "OIL": ["oil", "crude", "Brent", "OPEC", "WTI"],
+    "US10Y": ["Treasury", "Treasuries", "yield", "yields", "bond", "bonds"],
+    "US2Y": ["Treasury", "Treasuries", "yield", "yields", "bond", "bonds"],
+    "FEDFUNDS": ["Fed", "Federal Reserve", "FOMC", "Powell", "rate cut", "rate cuts", "rate hike", "interest rate"],
+    "DXY": ["dollar", "greenback", "FX", "currency", "currencies"],
+    "USDSGD": ["Singapore dollar", "SGD", "MAS", "Monetary Authority"],
+    "BTC": ["bitcoin", "BTC", "crypto"],
+}
+# Reliable publishers. Google News stories from anyone else are left out; Finnhub stories from the
+# opinion and promotion sites in NEWS_UNRELIABLE are left out too (names match case-insensitively,
+# as a substring of the publisher Google or Finnhub gives).
+NEWS_TRUSTED = [
+    "Reuters", "Bloomberg", "Associated Press", "AP News", "CNBC", "Wall Street Journal", "WSJ",
+    "Financial Times", "FT.com", "MarketWatch", "Barron's", "Yahoo Finance", "The Economist", "BBC",
+    "Nikkei Asia", "Fortune", "Axios", "New York Times", "Washington Post", "Morningstar",
+    "Business Times", "Straits Times", "CNA", "Channel NewsAsia", "The Edge Singapore", "South China Morning Post",
+    "Caixin", "Federal Reserve", "U.S. Department of the Treasury", "Kitco", "S&P Global", "Argus",
+    "Fastmarkets", "Mining.com", "Mining Weekly", "CoinDesk", "The Block", "TechCrunch",
+    "The Verge", "Wired", "Ars Technica", "The Information",
+]
+NEWS_UNRELIABLE = ["SeekingAlpha", "Seeking Alpha", "Motley Fool", "InvestorPlace", "24/7 Wall St",
+                   "Zacks", "Simply Wall St", "GuruFocus", "Benzinga Insights", "MarketBeat", "Insider Monkey",
+                   "Stocktwits", "Finbold", "Cointelegraph", "OilPrice", "Oilprice.com"]
+
+
+def _pub(name: str) -> str:
+    """Publisher name for matching: lower case, no leading "the", no ".com" ("Bloomberg.com" ->
+    "bloomberg", "The Business Times" -> "business times")."""
+    n = " ".join((name or "").lower().replace(".com", "").split())
+    return n[4:] if n.startswith("the ") else n
+
+
+def source_ok(item: dict) -> bool:
+    """A Google News story must come from a publisher in NEWS_TRUSTED (the name itself or the name
+    followed by more words, e.g. "Kitco NEWS"; "The Blockchain Herald" is not "The Block"); a Finnhub
+    story must not come from one in NEWS_UNRELIABLE."""
+    src = _pub(item.get("source"))
+    if any(_pub(u) in src for u in NEWS_UNRELIABLE):
+        return False
+    if item.get("via") == "Google News":
+        return any(src == _pub(t) or src.startswith(_pub(t) + " ") for t in NEWS_TRUSTED)
+    return True
 FINNHUB = "https://finnhub.io/api/v1"
 FINNHUB_MIN_GAP = 1.1        # seconds between calls: stays under 60 calls/minute
 FINNHUB_BUDGET = 300         # stop asking Finnhub after 5 minutes in total
@@ -678,7 +741,7 @@ def load_company_news(symbol: str, first: pd.Timestamp, last: pd.Timestamp, key:
 
 def news_query(r: dict) -> str | None:
     """The Google News search for a watchlist row (None: no second source for it)."""
-    if r["ticker"] in NEWS_QUERIES:
+    if r["ticker"] in NEWS_QUERIES:                 # every watchlist item has headlines
         return NEWS_QUERIES[r["ticker"]]
     if r["class"] == "stock":
         import re
@@ -767,7 +830,7 @@ WHEN_ORDER = {"during the session": 0, "before the open": 1, "after the close": 
 
 
 def headlines(items: list, t: pd.Timestamp, prev: pd.Timestamp | None = None,
-              names: list[str] | None = None) -> tuple[list[dict], int]:
+              names: list[str] | None = None, keywords: list[str] | None = None) -> tuple[list[dict], int]:
     """The stories about this company from 3 days before to the next morning, each tagged with
     when it came out (only stories before or during the session can have caused the move), those
     that never mention the company dropped (Finnhub's company feed includes market and other
@@ -777,13 +840,21 @@ def headlines(items: list, t: pd.Timestamp, prev: pd.Timestamp | None = None,
     lo = (t - pd.Timedelta(days=3)).timestamp()
     hi = (t + pd.Timedelta(days=1, hours=12)).timestamp()
     items = [i for i in items if lo <= i.get("datetime", 0) <= hi and i.get("headline")]
-    dropped = 0
+    n0 = len(items)
+    items = [i for i in items if source_ok(i)]                 # reliable publishers only
+    dropped = n0 - len(items)
+    if keywords:                                               # the headline itself must be on topic
+        keep = [i for i in items if any(
+            re.search(r"(?<![A-Za-z])" + re.escape(k) + r"(?![A-Za-z])", i.get("headline", ""),
+                      0 if (k.isupper() and len(k) <= 4) else re.I) for k in keywords)]
+        dropped += len(items) - len(keep)
+        items = keep
     if names:
         # case-sensitive (each name also in capitals): "Grab" the company, not "grab" the verb
         forms = list(dict.fromkeys(names + [n.upper() for n in names]))
         pat = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(n) for n in forms) + r")(?![a-z])")
         keep = [i for i in items if pat.search(f"{i.get('headline', '')} {i.get('summary', '')}")]
-        dropped = len(items) - len(keep)
+        dropped += len(items) - len(keep)
         items = keep
     rows = [{"time_utc": datetime.fromtimestamp(i["datetime"], timezone.utc).strftime("%Y-%m-%d %H:%M"),
              "when": news_when(i["datetime"], t, prev),
@@ -1210,7 +1281,8 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
         g = GNEWS.get(sym)
         if isinstance(g, list) and len(a.get("headlines") or []) < NEWS_MIN:
             # stocks: the story must name the company; ETFs: the search itself is the theme
-            extra, _ = headlines(g, t, prev, news_names(r) if r["class"] == "stock" else None)
+            extra, _ = headlines(g, t, prev, news_names(r) if r["class"] == "stock" else None,
+                                 None if r["class"] == "stock" else NEWS_KEYWORDS.get(r["ticker"]))
             if extra:
                 a["headlines"] = merge_headlines(a.get("headlines") or [], extra)
                 a["news_sources"] = sorted({"Finnhub" if r["news"] == "yes" else None, "Google News"} - {None})
@@ -1313,7 +1385,7 @@ def main():
     if network:
         for r in watch:
             q = news_query(r)
-            if not q or r["ticker"] == "SPY":
+            if not q:
                 continue
             try:
                 GNEWS[r["symbol"]] = load_google_news(q, targets[0], targets[-1])
