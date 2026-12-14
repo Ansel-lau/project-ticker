@@ -50,6 +50,10 @@ Accuracy checks the robot applies (added 7 Dec 2026):
 - Rates: US Treasury daily yield curves and the New York Fed (FRED as a fallback).
   The 2-year yield uses the Treasury curve (`fred:DGS2`), not Yahoo's `2YY=F`,
   which is rarely updated; until the Treasury publishes, it is estimated from SHY.
+- Headlines: Google News RSS (no key) for ETFs and to top up stocks with fewer than 3 Finnhub
+  stories that name them; searches in `NEWS_QUERIES` (daily_data.py).
+- Options chains: Cboe delayed quotes, then Yahoo, then Nasdaq (IV worked out from prices).
+  ES3 has no listed options; EWS (US-listed Singapore fund) is its stand-in.
 - Headlines and earnings dates: Finnhub (free key, stored as the
   `FINNHUB_API_KEY` repository secret, never in a file)
 - Option chains: Cboe delayed quotes (Yahoo as the fallback)

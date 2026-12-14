@@ -72,6 +72,21 @@ US_CLOSE_EXTRA = {"DX-Y.NYB"}
 NEWS_ALIASES = {"GOOG": ["Google", "Alphabet", "YouTube", "Waymo"], "META": ["Meta", "Facebook", "Instagram", "WhatsApp"],
                 "MSFT": ["Microsoft", "Azure"], "V": ["Visa"], "NBIS": ["Nebius"], "CRWV": ["CoreWeave"],
                 "NVDA": ["Nvidia"], "CHA": ["Chagee"], "GRAB": ["Grab", "GrabPay", "GrabFood", "GXS"]}
+# Second news source: Google News RSS (free, no key). Used for ETFs, which Finnhub's company feed
+# doesn't cover (ES3, SCHD, VEA, BUG had no headlines at all), and to top up a stock when Finnhub
+# has fewer than NEWS_MIN stories that name it (CHA had 0-1 a day).
+GNEWS_URL = "https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
+NEWS_MIN = 3
+# What to search for, per asset. ETFs: the market or theme they hold (news about the fund itself is
+# rare). Stocks not listed here search for their name.
+NEWS_QUERIES = {
+    "ES3": '"Straits Times Index" OR "Singapore stocks" OR "Singapore shares" OR "SGX stocks"',
+    "SCHD": '"Schwab U.S. Dividend Equity" OR "SCHD" OR "dividend stocks"',
+    "VEA": '"Vanguard FTSE Developed" OR "developed-market stocks" OR "international stocks" OR "European stocks"',
+    "BUG": '"cybersecurity stocks" OR "Global X Cybersecurity" OR "cybersecurity ETF"',
+    "CHA": '"Chagee"',
+    "GRAB": '"Grab Holdings" OR "Grab shares" OR "Grab stock"',
+}
 FINNHUB = "https://finnhub.io/api/v1"
 FINNHUB_MIN_GAP = 1.1        # seconds between calls: stays under 60 calls/minute
 FINNHUB_BUDGET = 300         # stop asking Finnhub after 5 minutes in total
@@ -298,6 +313,7 @@ def fix_rate_scale(prices: pd.DataFrame) -> None:
 ALIGNED: set = set()          # symbols priced at 16:00 New York
 ROLLS: dict = {}              # symbol -> {date: (front-month move %, fund move %)} for adjusted roll days
 EARN_SKIP: dict = {}          # symbol -> set of session dates (earnings reactions) left out of sigma
+GNEWS: dict = {}              # symbol -> Google News items (or an error string)
 
 
 def needs_us_close(sym: str) -> bool:
@@ -660,6 +676,59 @@ def load_company_news(symbol: str, first: pd.Timestamp, last: pd.Timestamp, key:
                                     "to": (last + pd.Timedelta(days=1)).strftime("%Y-%m-%d")}, key) or []
 
 
+def news_query(r: dict) -> str | None:
+    """The Google News search for a watchlist row (None: no second source for it)."""
+    if r["ticker"] in NEWS_QUERIES:
+        return NEWS_QUERIES[r["ticker"]]
+    if r["class"] == "stock":
+        import re
+        base = re.sub(r"\(.*?\)", "", r.get("name") or "").strip()
+        return f'"{base}"' if base else None
+    return None
+
+
+def parse_gnews(xml_text: str) -> list:
+    """Google News RSS items as Finnhub-like dicts (datetime, headline, source, url, summary)."""
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    out = []
+    for it in ET.fromstring(xml_text).iter("item"):
+        title = (it.findtext("title") or "").strip()
+        src = (it.findtext("source") or "").strip()
+        if src and title.endswith(" - " + src):
+            title = title[: -len(src) - 3].strip()
+        try:
+            ts = parsedate_to_datetime(it.findtext("pubDate") or "").timestamp()
+        except Exception:
+            continue
+        if title:
+            out.append({"datetime": int(ts), "headline": title, "source": src or "Google News",
+                        "url": (it.findtext("link") or "").strip(), "summary": None, "via": "Google News"})
+    return out
+
+
+def load_google_news(query: str, first: pd.Timestamp, last: pd.Timestamp) -> list:
+    import requests
+    from urllib.parse import quote_plus
+    q = f"{query} after:{(first - pd.Timedelta(days=3)).date()} before:{(last + pd.Timedelta(days=2)).date()}"
+    r = requests.get(GNEWS_URL.format(q=quote_plus(q)), timeout=20,
+                     headers={"User-Agent": "Mozilla/5.0 (project-ticker news check)"})
+    r.raise_for_status()
+    return parse_gnews(r.text)
+
+
+def merge_headlines(a: list, b: list, limit: int = 10) -> list:
+    """Finnhub's stories first, then the second source's, without repeats (same headline)."""
+    seen, out = set(), []
+    for h in a + b:
+        k = " ".join((h.get("headline") or "").lower().split())
+        if k and k not in seen:
+            seen.add(k)
+            out.append(h)
+    out.sort(key=lambda x: WHEN_ORDER.get(x.get("when"), 9))
+    return out[:limit]
+
+
 def load_earnings(symbol: str, first: pd.Timestamp, last: pd.Timestamp, key: str) -> list:
     data = finnhub("calendar/earnings", {"symbol": symbol,
                                          # 100 days back: past report dates are also left out of sigma
@@ -719,6 +788,7 @@ def headlines(items: list, t: pd.Timestamp, prev: pd.Timestamp | None = None,
     rows = [{"time_utc": datetime.fromtimestamp(i["datetime"], timezone.utc).strftime("%Y-%m-%d %H:%M"),
              "when": news_when(i["datetime"], t, prev),
              "source": i.get("source"), "headline": i.get("headline"), "url": i.get("url"),
+             **({"via": i["via"]} if i.get("via") else {}),
              "summary": blurb(i.get("summary")), "_ts": i["datetime"]} for i in items]
     rows.sort(key=lambda x: (WHEN_ORDER[x["when"]], -x["_ts"]))
     for x in rows:
@@ -1128,15 +1198,26 @@ def build_session(prices: pd.DataFrame, watch: list[dict], t: pd.Timestamp,
             a["notes"].append("Singapore close: it trades before the US session opens, so it reacts to the "
                               "previous US session's news.")
 
+        prev = pd.Timestamp(c["prev_date"]) if c.get("prev_date") else None
         if r["news"] == "yes" and sym in news:
             n = news[sym]
             if isinstance(n.get("news"), list):
-                prev = pd.Timestamp(c["prev_date"]) if c.get("prev_date") else None
                 a["headlines"], dropped = headlines(n["news"], t, prev, news_names(r))
                 if dropped:
                     a["headlines_dropped"] = dropped
             else:
                 errors.append(f"Finnhub news {sym}: {n.get('news')}")
+        g = GNEWS.get(sym)
+        if isinstance(g, list) and len(a.get("headlines") or []) < NEWS_MIN:
+            # stocks: the story must name the company; ETFs: the search itself is the theme
+            extra, _ = headlines(g, t, prev, news_names(r) if r["class"] == "stock" else None)
+            if extra:
+                a["headlines"] = merge_headlines(a.get("headlines") or [], extra)
+                a["news_sources"] = sorted({"Finnhub" if r["news"] == "yes" else None, "Google News"} - {None})
+        elif isinstance(g, str):
+            errors.append(f"Google News {sym}: {g}")
+        if r["news"] == "yes" and sym in news:
+            n = news[sym]
             if isinstance(n.get("earnings"), list):
                 a["earnings"] = earnings(n["earnings"], t)
             else:
@@ -1229,6 +1310,17 @@ def main():
         log("Finnhub headlines and earnings downloaded")
     elif network:
         log("No FINNHUB_API_KEY set: headlines skipped")
+    if network:
+        for r in watch:
+            q = news_query(r)
+            if not q or r["ticker"] == "SPY":
+                continue
+            try:
+                GNEWS[r["symbol"]] = load_google_news(q, targets[0], targets[-1])
+            except Exception as e:
+                GNEWS[r["symbol"]] = str(e)
+            time.sleep(0.5)
+        log("Google News: " + ", ".join(f"{k} {len(v) if isinstance(v, list) else 'failed'}" for k, v in GNEWS.items()))
     if network and not args.prices_csv:
         try:
             load_earnings_days(watch, cal.index, news)

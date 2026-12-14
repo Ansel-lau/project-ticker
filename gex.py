@@ -70,9 +70,12 @@ PROXY_NOTE = {   # how each stand-in relates to the asset it represents
     "CPER": " (it holds copper futures; its options are thinly traded, so its levels are rough)",
     "USO": " (it holds WTI crude futures, so it follows oil but not Brent exactly)",
     "IBIT": " (it holds bitcoin, but trades only during US stock-market hours)",
+    "EWS": " (a US-listed fund of Singapore shares: it trades in US hours, after ES3's Singapore session, so its options show how US traders are positioned on Singapore)",
 }
 BUCKETS = [("0-7d", 0, 7), ("8-30d", 8, 30), ("31-90d", 31, 90), (">90d", 91, 10_000)]
 CBOE_URL = "https://cdn.cboe.com/api/global/delayed_quotes/options/{sym}.json"
+NASDAQ_URL = ("https://api.nasdaq.com/api/quote/{sym}/option-chain?assetclass={cls}&limit=5000"
+              "&fromdate=all&todate=undefined&excode=oprac&callput=callput&money=all&type=all")
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 "
                     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "*/*"}
 
@@ -100,7 +103,7 @@ def clean(x):
 # ================================================================ chains ===
 def _num(v):
     try:
-        v = float(v)
+        v = float(v.replace(",", "")) if isinstance(v, str) else float(v)   # Nasdaq: "1,234"
         return v if math.isfinite(v) else np.nan
     except (TypeError, ValueError):
         return np.nan
@@ -166,9 +169,77 @@ def chain_yahoo(sym: str, max_days: int = 400, max_exp: int = 40) -> tuple[pd.Da
     return pd.DataFrame(rows), spot, "Yahoo Finance option chains"
 
 
+def implied_vol(price, S, K, T, is_call, r=0.04):
+    """Black-Scholes implied volatility by bisection (NaN when the price is outside the no-arbitrage
+    range). Nasdaq's chain has prices and open interest but no implied volatility."""
+    from math import erf, exp, log, sqrt
+    N = lambda x: 0.5 * (1 + erf(x / sqrt(2)))
+    if not (price > 0 and S > 0 and K > 0 and T > 0):
+        return np.nan
+    def bs(v):
+        d1 = (log(S / K) + (r + 0.5 * v * v) * T) / (v * sqrt(T))
+        d2 = d1 - v * sqrt(T)
+        return (S * N(d1) - K * exp(-r * T) * N(d2)) if is_call else (K * exp(-r * T) * N(-d2) - S * N(-d1))
+    lo, hi = 0.005, 5.0
+    if not (bs(lo) <= price <= bs(hi)):
+        return np.nan
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if bs(mid) < price else (lo, mid)
+    return (lo + hi) / 2
+
+
+def parse_nasdaq(js: dict, today: pd.Timestamp) -> tuple[pd.DataFrame, float]:
+    """Nasdaq's option-chain JSON: rows grouped under expiry headers ("December 18, 2026"), each
+    row a strike with call (c_*) and put (p_*) columns."""
+    data = js.get("data") or {}
+    rows_in = ((data.get("table") or {}).get("rows")) or []
+    m = re.search(r"\$?([\d,]+\.?\d*)", str(data.get("lastTrade") or ""))
+    spot = float(m.group(1).replace(",", "")) if m else np.nan
+    rows, exp = [], None
+    for x in rows_in:
+        if x.get("expirygroup"):
+            try:
+                exp = pd.Timestamp(datetime.strptime(x["expirygroup"].strip(), "%B %d, %Y").date())
+            except ValueError:
+                exp = None
+            continue
+        k = _num(x.get("strike"))
+        if exp is None or not np.isfinite(k):
+            continue
+        T = max((exp - today).days, 0) / 365 + 0.5 / 365
+        for cp, pre in (("C", "c_"), ("P", "p_")):
+            bid, ask, last = _num(x.get(pre + "Bid")), _num(x.get(pre + "Ask")), _num(x.get(pre + "Last"))
+            mid = (bid + ask) / 2 if np.isfinite(bid) and np.isfinite(ask) and ask > 0 else last
+            rows.append({"exp": exp, "cp": cp, "strike": k, "oi": _num(x.get(pre + "Openinterest")),
+                         "vol": _num(x.get(pre + "Volume")), "bid": bid, "ask": ask,
+                         "iv": implied_vol(mid, spot, k, T, cp == "C") if np.isfinite(spot) else np.nan})
+    return pd.DataFrame(rows), spot
+
+
+def chain_nasdaq(sym: str) -> tuple[pd.DataFrame, float, str]:
+    """Third source: Nasdaq's free option-chain data (delayed). Used when Cboe and Yahoo both fail."""
+    import requests
+    hdr = dict(UA, Accept="application/json, text/plain, */*", Origin="https://www.nasdaq.com",
+               Referer="https://www.nasdaq.com/")
+    today = pd.Timestamp(datetime.now(NY).date())
+    last_err = None
+    for cls in ("stocks", "etf"):
+        try:
+            r = requests.get(NASDAQ_URL.format(sym=sym, cls=cls), headers=hdr, timeout=40)
+            r.raise_for_status()
+            df, spot = parse_nasdaq(r.json(), today)
+            if not df.empty:
+                return df, spot, "Nasdaq option chain (delayed)"
+            last_err = None
+        except Exception as e:
+            last_err = e
+    raise RuntimeError("Nasdaq lists no expiries" if last_err is None else f"Nasdaq request failed: {last_err}")
+
+
 def get_chain(sym: str) -> tuple[pd.DataFrame, float, str]:
     errs = []
-    for fn in (chain_cboe, chain_yahoo):
+    for fn in (chain_cboe, chain_yahoo, chain_nasdaq):
         for attempt in range(2):
             try:
                 df, spot, src = fn(sym)
@@ -182,7 +253,9 @@ def get_chain(sym: str) -> tuple[pd.DataFrame, float, str]:
                 errs.append(f"{fn.__name__}: {e}")
                 # Yahoo answers "Too Many Requests" when hit hard; a longer pause usually clears it
                 time.sleep(45 if "Too Many Requests" in str(e) or "Rate limited" in str(e) else 3)
-    raise RuntimeError("; ".join(errs[-2:]))
+    # one line per source (each tried twice), so the page can say which sources were asked
+    seen = list(dict.fromkeys(errs))
+    raise RuntimeError("; ".join(seen))
 
 
 # =========================================================== Black-Scholes ===

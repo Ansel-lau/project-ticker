@@ -196,7 +196,7 @@ def no_options_reason(a: dict, w: dict, d: dict) -> str:
         return "Options pages weren't made for this day. They start from 2 December 2026."
     err = next((e for e in g.get("errors") or [] if e.startswith(f"GEX {tk} (")), "")
     if "no expiries" in err or "no open interest" in err or "no 'options'" in err:
-        return f"{tk} has no options with open positions to read (neither Cboe nor Yahoo lists any), so there is no options page."
+        return f"{tk} has no options with open positions to read (none of Cboe, Yahoo or Nasdaq lists any), so there is no options page."
     return f"The options data for {tk} couldn't be downloaded for this day, so there is no options page."
 
 
@@ -1608,7 +1608,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') tog(false); });
    ${grp(3,gc(r,'story'),gc(r,'cat'))}
    ${grp(4,sec('Options',o?`${xopt(o,r)}${o.proxy||/SIMULATED/.test(o.src||'')?`<p class="xp-note">${esc(o.src||'')}${o.proxy?' · options from a proxy':''}</p>`:''}`:'',1),
      gc(r,'pos'))}
-   ${grp(5,sec('Headlines',x.news&&x.news.length?`<ul class="xp-news">${x.news.map(n=>`<li class="xn"><button class="xn-h" aria-expanded="false"><span><span class="xn-m"><span class="xn-src">${esc(n.src||'News')}</span>${n.time?esc(newsTime(n.time)):''}${n.when?' · '+esc(n.when):''}</span><b>${esc(n.h)}</b></span><i aria-hidden="true">▾</i></button><div class="xn-b"><div><div class="xn-in">${n.s?`<p>${esc(n.s)}</p>`:`<p>No summary came with this story.</p>`}${n.w?`<div class="xn-why"><b>Why it might matter</b>${esc(n.w)}</div>`:''}${n.url?`<a class="xn-go" href="${esc(n.url)}" target="_blank" rel="noopener">Read full article${n.src?' on '+esc(n.src):''} ↗</a>`:''}</div></div></div></li>`).join('')}</ul><p class="xp-note">Leads from the news feed, not confirmed causes.</p>`:'',1))}
+   ${grp(5,sec('Headlines',x.news&&x.news.length?`<ul class="xp-news">${x.news.map(n=>`<li class="xn"><button class="xn-h" aria-expanded="false"><span><span class="xn-m"><span class="xn-src">${esc(n.src||'News')}</span>${n.time?esc(newsTime(n.time)):''}${n.when?' · '+esc(n.when):''}</span><b>${esc(n.h)}</b></span><i aria-hidden="true">▾</i></button><div class="xn-b"><div><div class="xn-in">${n.s?`<p>${esc(n.s)}</p>`:`<p>No summary came with this story.</p>`}${n.w?`<div class="xn-why"><b>Why it might matter</b>${esc(n.w)}</div>`:''}${n.url?`<a class="xn-go" href="${esc(n.url)}" target="_blank" rel="noopener">Read full article${n.src?' on '+esc(n.src):''} ↗</a>`:''}</div></div></div></li>`).join('')}</ul><p class="xp-note">Leads from the news feeds (Finnhub, Google News), not confirmed causes.</p>`:'',1))}
    </div>
    ${r.page?`<div class="xp-tab" id="xpp-o" role="tabpanel" aria-labelledby="xpt-o" hidden>
      <iframe class="xp-frame" title="${esc(r.t)} options" loading="lazy"></iframe></div>`
