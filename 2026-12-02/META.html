@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>META GEX · 2026-12-02</title>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js">
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#12151d;--line:#232838;--text:#e8eaf0;--muted:#8a90a2;--up:#30cc5a;--down:#f63538;--gold:#d9b45a;--blue:#5aa2ff}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f6f7f9;--panel:#ffffff;--line:#e3e6ec;--text:#14171f;--muted:#5b6274;--up:#178a3c;--down:#c62828;--gold:#a67c00;--blue:#1f6fd1;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f6f7f9;--panel:#ffffff;--line:#e3e6ec;--text:#14171f;--muted:#5b6274;--up:#178a3c;--down:#c62828;--gold:#a67c00;--blue:#1f6fd1;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+/* shown inside the dashboard's stock panel (?embed): no back link, no page background */
+html.embed,html.embed body{background:transparent}
+/* inside the panel, sections wait hidden and rise into place like the dashboard's (see "entrance") */
+html.rv main>*:not(#full):not(.rv-done),html.rv #full>*:not(.rv-done){opacity:0}
+html.rv #moodword{opacity:0}
+/* sections as an accordion inside the dashboard's panel: stacked rows when narrow, side-by-side strips when wide */
+.acc{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.acc .card{background:transparent;border:0;margin:0;padding:0;border-radius:0}
+.acc .card>h2:first-child{display:none}
+.acc-body.multi{flex-direction:column;gap:12px}.acc-body.multi>.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.acc-body.multi>.card>h2:first-child{display:block;margin:0 0 8px;font-size:14px}
+.acc-item+.acc-item{border-top:1px solid var(--line)}
+.acc-head{appearance:none;border:0;background:transparent;color:var(--text);font:600 15px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px 16px;text-align:left}
+.acc-head:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.acc-t{flex:1}.acc-f{font-weight:400;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.acc-c{color:var(--muted);flex-shrink:0;transition:transform .25s}.acc-item.open .acc-c{transform:rotate(180deg)}
+.acc-item.open>.acc-head{background:rgba(127,127,127,.06)}
+.acc-body{display:none;padding:10px 16px 16px}.acc-item.open>.acc-body{display:block}.acc-item.open>.acc-body.multi{display:flex}
+@media (min-width:900px){
+ .acc{display:flex;gap:8px;min-height:660px;border:0;background:transparent;overflow:visible}
+ .acc-item{flex:0 0 52px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;
+  transition:flex-grow .45s cubic-bezier(.3,.9,.1,1),flex-basis .45s cubic-bezier(.3,.9,.1,1)}
+ .acc-item+.acc-item{border-top:1px solid var(--line)}
+ .acc-item.open{flex:1 1 0px}
+ .acc-item:not(.open)>.acc-head{flex:1;flex-direction:column;justify-content:flex-start;align-items:center;padding:16px 0;gap:0}
+ .acc-item:not(.open)>.acc-head:hover{background:rgba(127,127,127,.08)}
+ .acc-item:not(.open) .acc-t{flex:0 0 auto;writing-mode:vertical-rl;white-space:nowrap;font-size:14px}
+ .acc-item:not(.open) .acc-f,.acc-item .acc-c{display:none}
+ .acc-item.open>.acc-head{cursor:default;background:transparent;padding:16px 18px 6px}
+ .acc-item.open>.acc-head .acc-t{font-size:17px;white-space:nowrap}
+ .acc-item.open>.acc-body{flex:1;min-height:0;overflow:visible;padding:6px 18px 18px}
+}
+.unus{margin-top:16px;padding:12px 14px 10px;border:1px solid color-mix(in srgb,var(--amber,#d9a21b) 55%,var(--line));border-left:4px solid var(--amber,#d9a21b);border-radius:10px;background:color-mix(in srgb,var(--amber,#d9a21b) 7%,transparent)}
+.unus-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px}
+.unus-badge{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;color:var(--bg);background:var(--amber,#d9a21b)}
+.unus-sub{font-size:13px;color:var(--muted)}.unus-n{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+.flow{display:flex;flex-direction:column;gap:14px;margin:12px 0}
+.flow>.card{margin:0}
+.step{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px;min-width:0;background:var(--panel)}
+.step[hidden]{display:none}
+.step>h2.q{margin:0;min-height:30px;padding-right:42px;display:flex;align-items:center;gap:9px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.step>h2.q i{font-style:normal;flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;border:1px solid var(--line);color:var(--text)}
+.step>h2.q small{font-weight:400;text-transform:none;letter-spacing:0}
+.step>h2.q .ex{font-size:10.5px;font-weight:400;text-transform:none;letter-spacing:0;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:auto}
+.step .sumtop{margin-top:0}
+.verdict{border-color:color-mix(in srgb,var(--blue) 45%,var(--line));background:color-mix(in srgb,var(--blue) 6%,var(--panel))}
+.vrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.vbig{font-size:32px;font-weight:750;letter-spacing:-.02em;line-height:1}.vlab{font-size:12px;color:var(--muted);margin-top:4px}
+.scale{display:flex;gap:4px;font-size:12px;font-weight:600;flex-wrap:wrap}
+.scale span{padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.scale .cur{color:#fff;background:var(--blue);border-color:var(--blue)}
+.vd{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+p.say{margin:0;font-size:14px;line-height:1.55}p.say b{font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fact{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+.fact small{display:block;font-size:11.5px;color:var(--muted)}.fact b{font-size:15px;font-variant-numeric:tabular-nums}.fact em{font-style:normal;font-size:12px;color:var(--muted);margin-left:4px}
+.pr{display:flex;flex-direction:column;gap:12px}
+.pr-chip{align-self:flex-start;font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:999px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));background:color-mix(in srgb,var(--c) 12%,transparent)}
+.pr-sub{font-size:12px;font-weight:600}
+.pr-vb{display:grid;grid-template-columns:170px 1fr 56px;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.pr-vb i{height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);position:relative;overflow:hidden;display:block}
+@property --g{syntax:"<number>";inherits:true;initial-value:1}
+.pr-vb i::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--w) * var(--g));background:var(--c);border-radius:5px}
+.pr-vb span:last-child{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.pr svg{display:block;width:100%;height:auto;max-width:440px}.pr-ax{fill:var(--muted);font:10px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.pr-lb{fill:var(--text);font:600 10.5px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.split{display:flex;height:12px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}.split .c{background:var(--up)}.split .p{background:var(--down)}
+.splitlab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:4px}
+details.exp .how{max-height:none}.exp-b.how p,.exp-b.how li{color:var(--text)}.exp-b.how b,.exp-b.how strong{color:var(--text)}
+.fold>h2.q{cursor:pointer;user-select:none}.fold>h2.q::after{content:"▾";margin-left:auto;color:var(--muted);transition:transform .2s}.fold.open>h2.q::after{transform:rotate(180deg)}
+.fold>h2.q .ex{margin-left:8px}.fold>h2.q .sm{--c:var(--blue);font-style:normal;font-weight:650;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--c);margin-left:6px;padding:2px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));background:color-mix(in srgb,var(--c) 14%,transparent)}.fold>h2.q .sm:empty{display:none}
+.fold{gap:0}.fb{display:grid;grid-template-rows:0fr;min-width:0;transition:grid-template-rows .35s cubic-bezier(.2,.7,.2,1)}.fold.open>.fb{grid-template-rows:1fr}
+.fbi{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:hidden;padding-top:0;visibility:hidden;transition:padding-top .35s cubic-bezier(.2,.7,.2,1),visibility 0s .35s}
+.fold.open>.fb>.fbi{padding-top:12px;visibility:visible;transition:padding-top .35s cubic-bezier(.2,.7,.2,1)}.fold.open.settled>.fb>.fbi{overflow:visible}.fbi>*{flex-shrink:0}
+@media (prefers-reduced-motion:reduce){.fb,.fbi{transition:none}}
+details.more{border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+details.more>summary{cursor:pointer;list-style:none;padding:12px 14px;font-weight:600;font-size:14px;color:var(--text);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+details.more>summary::-webkit-details-marker{display:none}details.more>summary span{font-weight:400;color:var(--muted);font-size:12.5px}
+details.more>summary::after{content:"▾";margin-left:auto;color:var(--muted)}details.more[open]>summary::after{transform:rotate(180deg)}
+details.more>.in{padding:0 14px 14px}
+.more .card{border:0;background:none;margin:0;padding:34px 0 0}.more .card>h2:first-child{display:none}.more .card+.note{margin-top:0}
+@media (max-width:620px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-vb{grid-template-columns:110px 1fr 48px}.vbig{font-size:26px}}
+details.exp{margin:0}details.exp[open]{margin:0 0 12px}
+details.exp>summary{position:absolute;top:10px;right:10px;z-index:2;width:30px;height:30px;padding:0;border-radius:50%;cursor:pointer;list-style:none;display:grid;place-items:center;color:var(--muted);background:var(--panel);border:1px solid var(--line);transition:color .15s,border-color .15s,background .15s}
+details.exp>summary::-webkit-details-marker{display:none}
+details.exp>summary:hover,details.exp[open]>summary{color:#d9a21b;border-color:#d9a21b}
+details.exp[open]>summary{background:rgba(217,162,27,.14)}
+details.exp>summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+html.embed details.exp[open]>.exp-b{margin-top:0}
+details.exp[open]>.exp-b{border:1px solid var(--line);border-radius:10px;background:rgba(127,127,127,.06);padding-top:1px}
+.exp-b{padding:0 14px 12px;font-size:14px;line-height:1.55}.exp-b h4{margin:12px 0 4px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.exp-b p{margin:0}.exp-b ul{margin:0;padding-left:18px}.exp-b li{margin:3px 0}
+.exp-ai{border-left:3px solid var(--blue);padding:2px 0 2px 10px;margin-top:10px}
+html.rv #gneedle{visibility:hidden}html.embed main{padding:2px 0 8px;max-width:none}html.embed main>.sub:first-child{display:none}
+a{color:var(--blue)}h1{font-size:22px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px}
+.chip b{display:block;font-size:17px}.chip span{color:var(--muted);font-size:12px}
+.pos{color:var(--up)}.neg{color:var(--down)}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.read{font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.bar button{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer}
+.bar button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.plot{width:100%;height:380px}.plot.sm{height:280px}
+h3{font-size:13.5px;margin:10px 0 4px;color:var(--muted);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:720px){.two{grid-template-columns:1fr}}
+table.u{width:100%;border-collapse:collapse;font-size:13px}table.u td,table.u th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+table.u th{color:var(--muted);font-weight:600}table.u td:first-child,table.u th:first-child{text-align:left}
+.tw{overflow-x:auto}
+.sum{padding:16px}.sumtop{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.gauge{width:190px;text-align:center;flex:0 0 auto;margin:0 auto}.gauge svg{width:190px;height:auto;display:block}
+.mood{font-size:22px;font-weight:700;margin-top:-6px}.moodsub{color:var(--muted);font-size:12px}
+.sumright{flex:1 1 300px;min-width:0}.kchips{display:flex;flex-wrap:wrap;gap:8px}
+.kchip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 11px;flex:1 1 120px}
+.kchip span{display:block;color:var(--muted);font-size:11.5px}.kchip b{font-size:15px}
+.take{font-size:15px;margin:10px 0 0}
+.lkey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:4px}
+.lkey span{display:inline-flex;align-items:center;gap:5px}
+.lkey .dot{width:9px;height:9px;border-radius:50%;display:inline-block}.lkey .dot.g{background:var(--muted)}.lkey .dot.k{background:var(--text)}
+.lkey .arr{width:18px;height:2px;background:var(--text);display:inline-block;position:relative}
+.lkey .arr:after{content:"";position:absolute;right:-1px;top:-3px;border-left:6px solid var(--text);border-top:4px solid transparent;border-bottom:4px solid transparent}
+.lkey .sw{width:16px;height:9px;border-radius:2px;display:inline-block}.lkey .sw.r{background:var(--down);opacity:.3}.lkey .sw.gr{background:var(--up);opacity:.3}
+.lcap{font-size:13.5px;margin:8px 0 0;color:var(--text)}#ladder{width:100%;height:auto;display:block}
+.more{display:block;width:100%;margin-top:12px;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--blue);font-size:14.5px;font-weight:600;cursor:pointer}
+.more:hover{border-color:var(--blue)}#full{animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1}}
+details summary{cursor:pointer;color:var(--muted)}
+.note{color:var(--muted);font-size:12.5px}
+
+/* squircle corners (see build_site.py) */
+@supports (corner-shape: squircle){
+ .step,details.more{border-radius:21px;corner-shape:squircle}
+ .unus,details.exp[open]>.exp-b{border-radius:17.5px;corner-shape:squircle}}
+/* loading (inside the dashboard's panel): a copy of the five closed cards with only their numbers
+   showing, laid out exactly like the real ones, so nothing moves when the real cards take over */
+/* inside the dashboard the panel scrolls, never the page itself (the panel resizes the frame to fit) */
+html.embed{overflow:hidden}
+#ld{display:none}html.ld #ld{display:flex;pointer-events:none}
+#ld .card{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+#ld h2.q>*:not(i){visibility:hidden}#ld h2.q::after{visibility:hidden}
+#ld h2.q>i{position:relative}
+.ldr{position:absolute;left:-6px;top:-6px;width:30px;height:30px;transform:rotate(-90deg);overflow:visible;pointer-events:none}
+.ldr circle{fill:none;stroke-width:1.6}.ldr .t{stroke:var(--line)}.ldr .f{stroke:var(--blue);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+/* number 1 shows at once; 2 to 5 follow; the rings come in once the numbers are up */
+#ld>.step+.step h2.q>i{animation:ld-in .32s cubic-bezier(.3,1.4,.5,1) backwards}
+#ld>.step:nth-child(2) h2.q>i{animation-delay:.12s}#ld>.step:nth-child(3) h2.q>i{animation-delay:.24s}#ld>.step:nth-child(4) h2.q>i{animation-delay:.36s}#ld>.step:nth-child(5) h2.q>i{animation-delay:.48s}
+.ldr{animation:ld-ring .4s .6s backwards}@keyframes ld-in{from{opacity:0;transform:scale(.5)}}@keyframes ld-ring{from{opacity:0}}
+/* the title types itself */
+.ty{opacity:0}.ty.on{opacity:1}.ty.cur{position:relative}.ty.cur::after{content:"";position:absolute;right:-3px;top:.12em;bottom:.1em;width:2px;border-radius:1px;background:var(--blue);animation:ty-blink .9s steps(1) infinite}
+@keyframes ty-blink{50%{opacity:0}}#subtitle.ty-wait{opacity:0}
+.step.unf{background:transparent!important;border-color:transparent!important;box-shadow:none!important;isolation:isolate}
+.ld-shape{position:absolute;left:-1px;top:-1px;width:100%;height:100%;box-sizing:border-box;z-index:-1;background:var(--panel);border:1px solid var(--line);pointer-events:none}
+.sum.shut>*:not(h2):not(.ld-shape):not(details.exp){visibility:hidden}
+</style>
+<script>{ const th=new URLSearchParams(location.search).get('theme'); if(th==='light'||th==='dark') document.documentElement.setAttribute('data-theme',th); }
+if(new URLSearchParams(location.search).has('embed')){ const de=document.documentElement; de.classList.add('embed');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches && 'animate' in Element.prototype && 'IntersectionObserver' in window) de.classList.add('rv','ld'); }</script>
+</head><body><main>
+<div class="sub"><a href="index.html">← Day overview</a> · Project Ticker · options</div>
+<h1 id="title" class="rv-done">META — gamma exposure</h1><div class="sub rv-done" id="subtitle">Wednesday 2 December 2026 · chains: Yahoo Finance option chains</div>
+<div id="ld" class="flow rv-done" aria-hidden="true"><section class="card sum step verdict" data-n="1"><h2 class="q"><i>1<svg class="ldr" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="15"/><circle class="f" cx="17" cy="17" r="15" pathLength="100"/></svg></i><span>Did options drive today’s move?</span></h2></section><section class="card step fold" data-n="2"><h2 class="q"><i>2<svg class="ldr" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="15"/><circle class="f" cx="17" cy="17" r="15" pathLength="100"/></svg></i><span>Where does price sit now?</span><em class="sm">Dampens moves</em></h2></section><section class="card step fold" data-n="3"><h2 class="q"><i>3<svg class="ldr" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="15"/><circle class="f" cx="17" cy="17" r="15" pathLength="100"/></svg></i><span>Are options cheap or expensive?</span><em class="sm"></em></h2></section><section class="card step fold" data-n="4"><h2 class="q"><i>4<svg class="ldr" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="15"/><circle class="f" cx="17" cy="17" r="15" pathLength="100"/></svg></i><span>What are traders betting on?</span><em class="sm">More into calls</em></h2></section><section class="card step fold" data-n="5"><h2 class="q"><i>5<svg class="ldr" viewBox="0 0 34 34"><circle class="t" cx="17" cy="17" r="15"/><circle class="f" cx="17" cy="17" r="15" pathLength="100"/></svg></i><span>The evidence <small>(optional)</small></span><em class="sm"></em></h2></section></div>
+<script>(function(){ const de=document.documentElement; if(!de.classList.contains('ld')) return;
+  // step 3's chip comes from the panel (in the page address), or step 3 is left out
+  const q=new URLSearchParams(location.search), w=q.get('s3'), r3=document.querySelector('#ld>[data-n="3"]');
+  if(w===null||w==='-') r3.remove(); else { r3.querySelector('.sm').textContent=w; if(q.has('ex3')){ const x=document.createElement('span'); x.className='ex'; x.textContent='Example data'; r3.querySelector('h2').append(x); } }
+  // the title types itself, a letter at a time; the date line fades in after it
+  const h=document.getElementById('title'), sb=document.getElementById('subtitle'), t=h.textContent; h.textContent=''; window.__ty=0;
+  const L=Array.from(t).map(c=>{ const x=document.createElement('span'); x.className='ty'; x.textContent=c; h.append(x); return x; });
+  sb.classList.add('ty-wait'); let i=0;
+  const step=()=>{ if(i) L[i-1].classList.remove('cur');
+    if(i<L.length){ L[i].classList.add('on','cur'); i++; setTimeout(step,L[i-1].textContent===' '?20:34+Math.random()*26); return; }
+    const last=L[L.length-1]; last.classList.add('cur');
+    setTimeout(()=>{ last.classList.remove('cur'); const st=sb.textContent; sb.textContent=''; sb.classList.remove('ty-wait');
+      const M=Array.from(st).map(c=>{ const x=document.createElement('span'); x.className='ty'; x.textContent=c; sb.append(x); return x; }); let j=0;
+      const fast=()=>{ for(let k=0;k<2&&j<M.length;k++) M[j++].classList.add('on'); if(j<M.length) setTimeout(fast,16); else window.__ty=1; }; fast(); },350); };
+  setTimeout(step,80); })();</script>
+<section class="card sum" id="sum">
+ <div class="sumtop">
+  <div class="gauge"><svg id="gauge" viewBox="0 0 200 118" role="img"></svg><div class="mood" id="moodword"></div><div class="moodsub">options mood</div></div>
+  <div class="sumright"><div class="kchips" id="kchips"></div><p class="take" id="take"></p></div>
+ </div>
+ <h3>Where price closed against the options levels (as of the close)</h3>
+ <svg id="ladder" role="img"></svg>
+ <div class="lkey"><span><i class="dot g"></i>previous close</span><span><i class="arr"></i>today's move</span><span><i class="dot k"></i>close</span>
+  <span><i class="sw r"></i>amplify zone (below the flip)</span><span><i class="sw gr"></i>damp zone (above the flip)</span></div>
+ <p class="lcap" id="lcap"></p>
+ <div class="unus" id="unuscard"><div class="unus-h"><span class="unus-badge">Unusual activity</span><span class="unus-sub">contracts that traded at least 2× their open interest today</span></div>
+ <div id="unusual"></div><p class="unus-n">Heavy trading far above open interest usually means new positions were opened today. Calls and puts show which way; it is not a forecast.</p></div>
+ <button class="more" id="morebtn" aria-expanded="false">Show full breakdown ▾</button>
+</section>
+<div id="full" hidden>
+<div class="chips" id="chips"></div>
+<div class="card read" id="read"></div>
+<div class="card" id="sentcard" hidden><h2>Options sentiment at the close</h2>
+<div class="chips" id="sentchips"></div><p class="read" id="sentread"></p>
+<div class="two"><div><h3>Volatility smile (~30-day expiry)</h3><div id="p_smile" class="plot sm"></div></div>
+<div><h3>Term structure</h3><div id="p_term" class="plot sm"></div></div></div>
+<div class="note">Put/call ratio above 1 = more puts than calls (more hedging or bearish bets). Skew = 25-delta put IV minus 25-delta call IV: higher = more demand for crash protection. Implied volatility (IV) = the yearly move options price in; ÷ √252 gives the expected one-day move. Volume far above open interest = new positions opened today.</div></div>
+<div class="card"><h2>Gamma exposure by strike</h2>
+<div class="bar" id="viewbar"></div><div class="bar" id="bucketbar"></div>
+<div id="p_strike" class="plot"></div>
+<div class="note">Bars: dealer gamma in $ per 1% move at each strike (calls +, puts −). Dashed lines: previous close, close, gamma flip, call wall, put wall.</div></div>
+<div class="card" hidden><h2>Gamma profile: total exposure if the price moved</h2><div id="p_profile" class="plot"></div>
+<div class="note">Where the line is below zero, dealer hedging adds to moves; above zero, it leans against them. The crossing is the gamma flip.</div></div>
+<div class="card" hidden><h2>The day's price path, 4:00–20:00 New York, against the levels</h2><div id="p_path" class="plot"></div>
+<div class="note">Shaded: pre-market (4:00–9:30) and after-hours (16:00–20:00). Levels are from the into-session snapshot.</div></div>
+<div class="card" hidden><h2>Open interest and today's volume by strike</h2><div id="p_oi" class="plot"></div>
+<div class="note">Volume well above open interest at a strike means new positions were opened today; they show up in tomorrow's open interest.</div></div>
+<div class="card"><h2>Exposure by expiry</h2><div id="p_exp" class="plot"></div></div>
+<div class="card" id="chgcard" hidden><h2>Change in open interest since the previous snapshot</h2><div id="p_chg" class="plot"></div></div>
+<div class="card"><details><summary>How to read this page, and its limits</summary>
+<p><b>Gamma</b> is how fast an option's delta changes when the price moves. Market makers (dealers) hedge their delta, so their gamma decides whether their hedging pushes with or against a move.</p>
+<p><b>Positive gamma</b>: dealers buy as the price falls and sell as it rises, which tends to pin the price and damp moves. <b>Negative gamma</b>: dealers sell into falls and buy into rallies, which tends to extend moves. The <b>gamma flip</b> is the price where the total switches sign. The <b>call wall</b> and <b>put wall</b> are the strikes with the largest call and put exposure; they often act as resistance and support.</p>
+<p><b>Into the session</b> uses the previous close and the time left at the open: the positioning in place while today's move happened. <b>After the close</b> uses today's close: the set-up for the next session.</p>
+<p>Limits: dealers' real positions are not public. This uses the common convention that customers are long puts and short calls. Open interest updates once a day, so trades made today are not in it yet. Chains are 15-minute delayed. ETF stand-ins (GLD, USO, TLT…) only approximate the asset they represent. Not investment advice.</p>
+</details><p class="note" id="foot"></p></div>
+<button class="more" id="lessbtn">Hide full breakdown ▴</button>
+</div>
+</main>
+<script type="text/x-pt">
+const D = {"ticker":"META","options":"META","proxy":false,"date":"2026-12-02","date_long":"Wednesday 2 December 2026","source":"Yahoo Finance option chains","generated":"2026-12-04 01:12","move_pct":-0.2577,"prev_close":647.969818,"close":646.3,"into":{"label":"into","spot":647.969818,"time_ref":"2026-12-02T09:30:00-05:00","net_gex":810948006.366885,"call_gex":1445385839.022708,"put_gex":-634437832.655823,"regime":"positive","flip":595.195404,"call_wall":700.0,"put_wall":600.0,"largest_net_strike":700.0,"share_0_7d":0.167384,"share_expiring_today":0.0,"strikes":[495.0,497.5,500.0,502.5,505.0,507.5,510.0,512.5,515.0,517.5,520.0,522.5,525.0,527.5,530.0,532.5,535.0,537.5,540.0,542.5,545.0,547.5,550.0,552.5,555.0,557.5,560.0,562.5,565.0,567.5,570.0,572.5,575.0,577.5,580.0,582.5,585.0,587.5,590.0,592.5,595.0,597.5,600.0,602.5,605.0,607.5,610.0,612.5,615.0,617.5,620.0,622.5,625.0,627.5,630.0,632.5,635.0,637.5,640.0,642.5,645.0,647.5,650.0,652.5,655.0,657.5,660.0,662.5,665.0,667.5,670.0,672.5,675.0,677.5,680.0,682.5,685.0,687.5,690.0,692.5,695.0,697.5,700.0,702.5,705.0,707.5,710.0,712.5,715.0,720.0,725.0,730.0,735.0,740.0,745.0,750.0,755.0,760.0,765.0,770.0,775.0,780.0,785.0,790.0,795.0,800.0,805.0],"by_bucket":{"all":{"call":[12538.210817,0.0,3075897.246062,0.0,7541.656046,2056.660134,1044003.643408,7886.809797,70325.126869,14889.642585,1106365.399454,7792.87356,112891.657398,1052.014974,1136382.870659,2566.371156,83027.007361,2331.829031,4728655.507909,15110.530003,66257.733096,0.0,3721511.318067,6502.857465,284092.068744,48628.212956,5858214.631589,94547.313088,952633.782552,85229.919799,4080829.030376,100499.440845,2079898.59182,128082.4004,5445144.587327,264160.652706,1719739.807307,231052.204509,5298432.860142,605864.169387,2600224.113361,418595.4265,28619577.988269,518710.884732,3847781.804409,448294.727189,10311666.248138,685277.403951,5853148.591344,1684081.090726,30886684.818642,1592877.687281,13205326.683666,2381394.821564,30657849.095817,2477034.51928,37284294.704529,2233099.499982,41160340.200625,11598039.188905,17659279.092452,6843421.308019,91540998.29541,5130856.706971,18996505.42485,4659054.181325,41161767.128392,9872959.549943,26690739.839224,2344509.563619,56832816.228335,2364683.37888,19854376.795191,2589404.18352,70954784.18117,2665356.380472,9402210.822949,1991572.786181,19488922.999448,2086333.235316,13456240.09246,626050.629532,174791788.006804,388454.306421,15590549.529239,240729.465025,20958653.443274,71236.948137,15346412.494887,38794758.855389,14797293.3966,34035262.371534,14194577.458839,25624289.741167,5728917.600845,112872502.772113,5143257.063513,14635058.75328,3178511.277178,12837104.070729,6519648.409952,25368104.761597,3311109.683707,5668079.616851,1072833.014155,44478298.387607,1089292.724151],"put":[-251470.127767,-2738.781743,-14428246.604342,-255038.233942,-748897.911514,-19758.110493,-5109010.189238,-575003.919392,-1149004.172543,-33112.058635,-9546417.431044,-30299.82851,-917435.236797,-312757.360783,-8072244.088357,-42184.851197,-1678404.473436,-81246.600491,-12462748.381363,-79546.52363,-2498927.644995,-31674.317592,-21324839.461182,-120702.779417,-3186722.543332,-476163.910351,-13336144.171483,-162436.199366,-2507192.191237,-101503.4115,-15609024.983356,-183695.514188,-4886819.910577,-554855.029891,-20818253.63074,-278733.217663,-4893667.039506,-287027.796861,-15224156.776827,-715989.105377,-5427260.346499,-1142881.182136,-52661905.8451,-1008510.105433,-6189589.996415,-677052.052801,-22343980.287439,-3888157.638922,-9646228.728639,-1136506.803926,-29839130.723993,-2425404.233052,-13051774.427609,-4115221.446235,-32199471.67537,-2778116.756384,-8106477.582204,-1982478.871478,-33666177.545199,-1002864.71594,-9903494.442195,-2684767.530526,-34636470.611058,-812705.22079,-4309469.83174,0.0,-24898404.240078,0.0,-8807284.068987,0.0,-14677243.491028,0.0,-2286759.324714,0.0,-15547587.954771,-31300.375882,-1329982.409162,0.0,-5616192.15296,0.0,-1939638.806826,0.0,-30097357.541379,0.0,-1287430.714312,0.0,-4288148.685697,0.0,-1096718.877097,-8808949.213391,-642245.689142,-2552296.816385,-248506.815659,-4680994.03649,-300528.141636,-7683536.58004,-125750.521248,-3379627.512323,-8289.674713,-2542299.767862,-5133.69787,-3269233.185545,-771.106965,-1273968.650701,-1709.568371,-2315397.79637,0.0]},"0-7d":{"call":[3315.138022,0.0,9376.556992,0.0,816.854409,2056.660134,6206.175308,7886.809797,2985.172798,14889.642585,6097.185821,7792.87356,16428.370671,1052.014974,23696.444368,2566.371156,19630.171278,2331.829031,20015.13313,15110.530003,9061.636328,0.0,123645.547246,0.0,99399.767063,22374.630091,246845.658673,17660.795005,52418.219892,24244.69866,324136.178982,56663.85248,76754.617332,54082.554682,329706.448266,122273.686981,684723.054486,93945.742258,480945.736282,310264.857776,734651.386294,199526.288681,1873149.274954,502463.867328,1147010.444168,427766.030946,1140563.855519,667407.644864,1641146.441833,1653041.833052,2416359.339892,1448469.336818,3415297.972638,2065826.883021,5829916.17232,2275648.933947,10053439.201476,2084643.644884,12524657.847286,11039917.423769,8038609.999948,6412075.794028,20169822.80233,4921529.697631,11745157.305504,4553454.951374,16708179.141195,9736170.621836,17672425.82154,2111109.24992,29186114.701864,2136207.199021,9464448.879504,1983361.638374,23412210.836803,2569549.786905,2810993.463119,1912315.341865,4420996.677711,1698026.586803,3540320.163407,626050.629532,7125146.896373,388454.306421,1399105.278612,240729.465025,926563.746215,71236.948137,332986.15375,1453233.288353,677709.162645,316985.365958,485102.252415,362588.239453,112423.412373,1504920.428984,103070.710738,59621.902451,106934.646752,82459.388934,60414.908445,82312.84181,34040.571472,52807.571987,19488.494612,208465.643347,93456.831821],"put":[-44610.777504,-1616.443791,-121919.549702,-255038.233942,-167427.050491,-19758.110493,-111962.41665,-575003.919392,-231200.519131,-33112.058635,-322381.457533,-30299.82851,-214439.342811,-312757.360783,-101036.445027,-42184.851197,-392262.541534,-81246.600491,-161928.032874,-79546.52363,-73433.125304,-27643.176378,-121357.967899,-34733.925512,-201692.782678,-228644.818857,-411756.03415,-46570.174603,-203926.414481,-27902.493554,-402818.06183,-85830.487978,-256389.236004,-378235.990619,-798181.640168,-118599.900276,-927774.466033,-178902.078732,-1512327.532693,-294049.369541,-1121793.760023,-857862.188023,-2881074.793181,-894585.592964,-1414422.970988,-561427.430155,-2949479.060131,-3706268.17293,-4134346.826496,-1012314.86116,-4618966.202183,-2130363.705202,-3906984.799332,-3817112.54123,-6164503.500304,-2204876.299567,-3149361.227439,-1788429.89346,-5160141.103818,-1002864.71594,-3213336.323792,-2338327.2608,-5660552.925063,-812705.22079,-1006857.156508,0.0,-1135161.454083,0.0,-246471.591628,0.0,-232141.184144,0.0,-245618.107579,0.0,-78287.437786,-31300.375882,-31829.417385,0.0,-9167.117513,0.0,-2118.577032,0.0,0.0,0.0,-3676.793198,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-1295.388852,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},"8-30d":{"call":[8819.637638,0.0,520115.882838,0.0,6257.562275,0.0,53089.835418,0.0,40548.306323,0.0,298505.481906,0.0,93304.431724,0.0,429942.551274,0.0,47783.939728,0.0,411953.532218,0.0,54789.321817,0.0,1025156.366104,6502.857465,165445.701608,26253.582865,872017.907077,76886.518084,787865.501751,60985.221139,1446992.245958,43835.588366,1375847.902131,73999.845719,1766246.111198,141886.965725,776860.780961,137106.462251,1729024.069435,295599.311611,1435788.291837,219069.13782,8476249.363813,16247.017405,2122991.167824,20528.696243,3459497.419032,17869.759086,3283815.106617,31039.257674,14298975.201785,144408.350463,7858292.552648,315567.938543,11658181.587436,201385.585333,4298503.359434,148455.855097,16073649.495117,558121.765136,8550331.086464,431345.513992,34176294.940928,209327.00934,6429008.949008,105599.229952,12594893.548139,136788.928108,8139194.322646,233400.313698,18972912.482387,228476.179859,8365411.185939,606042.545146,32438609.884577,95806.593566,5728572.568449,79257.444316,8175752.173992,388306.648513,9296671.67544,0.0,39150264.051514,0.0,13329107.48444,0.0,10721925.519352,0.0,13369805.537833,9885617.164677,11661221.121937,11707864.783201,10873611.135636,12046932.463402,4820722.766634,11221636.48575,4436473.584158,3738475.340457,2923990.999195,5944521.258827,5636961.717429,9276290.346288,3093846.017589,738855.648732,882083.564479,6695218.576634,851956.909469],"put":[-124526.264886,-1122.337952,-1470513.188089,0.0,-289056.177685,0.0,-1019635.852948,0.0,-540650.589427,0.0,-751312.575254,0.0,-546744.943682,0.0,-1408120.925037,0.0,-1016255.907759,0.0,-1740580.320964,0.0,-2172523.855194,-4031.141214,-5974915.914887,-85968.853905,-2228024.614331,-247519.091494,-2696422.88767,-115866.024762,-1436207.011271,-73600.917946,-4375987.748443,-97865.026209,-3772185.402196,-176619.039273,-5408064.3003,-160133.317387,-2849879.612087,-108125.71813,-5344104.970646,-421939.735836,-3263181.593045,-285018.994112,-24224752.592746,-113924.512469,-3326287.80422,-115624.622647,-7096244.893623,-181889.465992,-4484918.183986,-124191.942766,-8189273.6194,-295040.52785,-6769878.930115,-298108.905005,-12217351.479047,-573240.456817,-3838787.347868,-194048.978017,-9742536.346032,0.0,-5929878.91983,-346440.269726,-12420257.294022,0.0,-2371278.190506,0.0,-13215780.923654,0.0,-2165979.160834,0.0,-6354232.520684,0.0,-1574312.423262,0.0,-6210547.219499,0.0,-897577.988418,0.0,-1399865.733675,0.0,-850445.05269,0.0,-13882325.389968,0.0,-1036047.545101,0.0,-853959.307963,0.0,-750879.958988,-2910229.082348,-348122.88377,-53725.552196,-106847.592712,-168067.813442,-28479.818273,-479537.308449,-25841.518509,-26233.11088,-3599.70514,-701965.097423,-3373.901924,-8100.249299,-771.106965,-740.112231,0.0,-11367.421594,0.0]},"31-90d":{"call":[403.435157,0.0,1178508.973358,0.0,467.239361,0.0,797495.177187,0.0,26791.647747,0.0,294596.486858,0.0,3158.855003,0.0,385169.4235,0.0,15612.896356,0.0,2974744.592757,0.0,2406.774952,0.0,1485313.519986,0.0,19246.600073,0.0,3723723.46408,0.0,70790.224985,0.0,1661713.433563,0.0,180658.553425,0.0,1878572.632936,0.0,87159.040581,0.0,2489907.605298,0.0,184378.296528,0.0,11616215.669305,0.0,397452.001907,0.0,4760448.738729,0.0,605117.633676,0.0,10547247.958955,0.0,1237623.111942,0.0,10883740.610621,0.0,22467006.586835,0.0,9454501.088099,0.0,740052.024806,0.0,29023951.592794,0.0,441370.147244,0.0,8381931.507379,0.0,502106.105569,0.0,6862892.889069,0.0,903600.075002,0.0,11164463.58709,0.0,545940.984157,0.0,5117573.705774,0.0,331491.881585,0.0,115164212.118036,0.0,373680.629538,0.0,5989400.191995,0.0,760879.320414,21609392.009149,1295278.073652,18267760.360092,2461687.65984,5596749.660638,304539.79312,91243384.528623,289037.72011,6102199.617527,119238.376243,5468029.486612,559800.157276,8372002.687238,123985.73468,3560184.261012,17090.599459,24485981.456289,21899.670482],"put":[-82333.085378,0.0,-4439735.999509,0.0,-292414.683338,0.0,-2660231.874778,0.0,-377153.063985,0.0,-3645302.696041,0.0,-156250.950305,0.0,-4541697.699678,0.0,-269886.024144,0.0,-4229409.502151,0.0,-252970.664497,0.0,-8578276.714949,0.0,-757005.146323,0.0,-4918798.273829,0.0,-378723.756446,0.0,-7939257.887923,0.0,-505035.067059,0.0,-9335267.984467,0.0,-581819.81841,0.0,-6565522.439941,0.0,-359101.004253,0.0,-15019381.244389,0.0,-477882.406957,0.0,-8302506.038264,0.0,-515940.520964,0.0,-11158206.625032,0.0,-562451.202513,0.0,-11400665.617948,0.0,-472792.399571,0.0,-12087213.618437,0.0,-356222.917164,0.0,-12024387.440528,0.0,-397382.014116,0.0,-7039272.732835,0.0,-36116.536085,0.0,-6113500.770058,0.0,-49108.811182,0.0,-4952465.260523,0.0,-36904.116039,0.0,-3128132.616561,0.0,-752893.192252,0.0,-8332110.45972,0.0,-22803.668788,0.0,-1799029.047336,0.0,-11562.655968,-3199964.726308,-4522.566887,-1487166.754263,0.0,-1907387.525678,0.0,-5113404.200299,-10112.727276,-743950.346211,-1964.808851,-442714.929614,-1759.795946,-433039.142174,0.0,-725833.590503,0.0,-311757.595411,0.0]},">90d":{"call":[0.0,0.0,1367895.832874,0.0,0.0,0.0,187212.455495,0.0,0.0,0.0,507166.244869,0.0,0.0,0.0,297574.451517,0.0,0.0,0.0,1321942.249804,0.0,0.0,0.0,1087395.884731,0.0,0.0,0.0,1015627.601759,0.0,41559.835924,0.0,647987.171873,0.0,446637.518931,0.0,1470619.394927,0.0,170996.931279,0.0,598555.449128,0.0,245406.138701,0.0,6653963.680196,0.0,180328.19051,0.0,951156.234858,0.0,323069.409218,0.0,3624102.318009,0.0,694113.046438,0.0,2286010.72544,0.0,465345.556785,0.0,3107531.770123,0.0,330285.981234,0.0,8170928.959358,0.0,380969.023094,0.0,3476762.931678,0.0,377013.589469,0.0,1810896.155015,0.0,1120916.654745,0.0,3939499.8727,0.0,316703.807225,0.0,1774600.441972,0.0,287756.372027,0.0,13352164.940881,0.0,488656.136649,0.0,3320763.985713,0.0,882741.48289,5846516.39321,1163085.038366,3742651.862283,374176.410948,7618019.377675,491231.628718,8902561.328755,314675.048506,4734761.892844,28347.254989,1342093.936356,262471.626802,7637498.886262,59237.359966,1316232.13512,154170.355605,13088632.711337,121979.31238],"put":[0.0,0.0,-8396077.867043,0.0,0.0,0.0,-1317180.044862,0.0,0.0,0.0,-4827420.702216,0.0,0.0,0.0,-2021389.018615,0.0,0.0,0.0,-6330830.525373,0.0,0.0,0.0,-6650288.863446,0.0,0.0,0.0,-5309166.975834,0.0,-488335.009038,0.0,-2890961.28516,0.0,-353210.205318,0.0,-5276739.705805,0.0,-534193.142976,0.0,-1802201.833547,0.0,-683183.989178,0.0,-10536697.214785,0.0,-970996.814249,0.0,-3995750.295421,0.0,-511023.197193,0.0,-5872684.277378,0.0,-1812459.495649,0.0,-2416951.078071,0.0,-645536.607326,0.0,-6676286.476912,0.0,-404056.281409,0.0,-4531272.951445,0.0,-533952.47061,0.0,-3508189.129506,0.0,-6358716.78044,0.0,-1977369.016143,0.0,-417719.982691,0.0,-4306288.036963,0.0,-363670.887321,0.0,-1079026.685211,0.0,-334181.984853,0.0,-7882921.691691,0.0,-224902.707225,0.0,-1635160.330398,0.0,-334276.26214,-2698755.404734,-289600.238485,-1011404.509927,-140363.834095,-2605538.697369,-272048.323363,-2090595.071292,-89796.275463,-2609444.055233,-2725.160723,-1397619.740825,0.0,-2828093.794072,0.0,-547394.947966,-1709.568371,-1992272.779366,0.0]}},"oi":{"call":[44.0,0.0,7879.0,0.0,28.0,5.0,2225.0,16.0,172.0,32.0,2382.0,16.0,255.0,2.0,2170.0,5.0,141.0,4.0,7199.0,24.0,97.0,0.0,5423.0,9.0,373.0,62.0,7004.0,116.0,975.0,90.0,4311.0,108.0,1962.0,117.0,5573.0,218.0,1420.0,186.0,4504.0,422.0,1745.0,278.0,24722.0,383.0,2246.0,246.0,6803.0,299.0,2708.0,549.0,17991.0,429.0,5525.0,540.0,15137.0,477.0,16125.0,381.0,17225.0,1852.0,4717.0,1031.0,43549.0,784.0,4515.0,753.0,15992.0,1775.0,6779.0,491.0,19466.0,587.0,7051.0,735.0,30904.0,875.0,3774.0,728.0,10644.0,915.0,6390.0,339.0,113785.0,236.0,8359.0,167.0,14594.0,56.0,9664.0,29141.0,10870.0,28680.0,12011.0,26048.0,5866.0,102638.0,7776.0,17302.0,4709.0,17093.0,10911.0,36900.0,6585.0,8210.0,2263.0,72174.0,2591.0],"put":[1411.0,29.0,40515.0,635.0,2843.0,47.0,14201.0,1306.0,3931.0,72.0,20344.0,63.0,2652.0,621.0,15339.0,81.0,4227.0,530.0,21336.0,148.0,4840.0,138.0,31359.0,254.0,4710.0,935.0,17491.0,312.0,3182.0,146.0,16671.0,280.0,4864.0,769.0,20884.0,295.0,4695.0,330.0,12918.0,609.0,4076.0,987.0,38965.0,732.0,3761.0,363.0,14169.0,1666.0,4253.0,385.0,17565.0,659.0,5347.0,920.0,14218.0,556.0,2646.0,343.0,18001.0,154.0,2833.0,461.0,15725.0,126.0,1568.0,0.0,11756.0,0.0,6031.0,0.0,7404.0,0.0,1037.0,0.0,9818.0,12.0,704.0,0.0,3442.0,0.0,1064.0,0.0,19870.0,0.0,729.0,0.0,3151.0,0.0,728.0,6586.0,487.0,2202.0,208.0,4496.0,268.0,7053.0,117.0,3515.0,9.0,2979.0,6.0,3822.0,1.0,1431.0,2.0,2808.0,0.0]},"volume":{"call":[261.0,0.0,487.0,0.0,295.0,99.0,325.0,217.0,194.0,142.0,229.0,478.0,371.0,84.0,152.0,87.0,162.0,66.0,128.0,14.0,38.0,0.0,74.0,1.0,64.0,63.0,132.0,32.0,149.0,68.0,295.0,162.0,194.0,57.0,241.0,397.0,448.0,286.0,397.0,237.0,378.0,78.0,1603.0,333.0,473.0,68.0,411.0,282.0,626.0,224.0,4022.0,334.0,2400.0,2680.0,10610.0,6664.0,8157.0,2464.0,13670.0,2510.0,5703.0,2458.0,24621.0,2192.0,4390.0,1684.0,5692.0,2432.0,12811.0,485.0,4245.0,380.0,3288.0,830.0,4942.0,255.0,1058.0,251.0,2348.0,126.0,901.0,93.0,12561.0,44.0,897.0,13.0,946.0,5.0,555.0,2658.0,3753.0,1421.0,5371.0,2118.0,3582.0,7785.0,70.0,285.0,445.0,1310.0,72.0,299.0,79.0,109.0,72.0,1734.0,31.0],"put":[3440.0,10.0,995.0,12.0,100.0,10.0,535.0,1.0,118.0,2.0,661.0,30.0,130.0,1004.0,589.0,3.0,398.0,5.0,1270.0,17.0,325.0,10.0,2149.0,134.0,329.0,96.0,1254.0,256.0,491.0,51.0,1974.0,240.0,1682.0,328.0,1949.0,304.0,1083.0,1348.0,1747.0,681.0,2117.0,1774.0,7845.0,1664.0,2869.0,1478.0,5196.0,2076.0,3523.0,1353.0,6341.0,1456.0,6504.0,3347.0,8348.0,3320.0,1549.0,519.0,1541.0,81.0,502.0,62.0,1078.0,36.0,144.0,0.0,201.0,0.0,89.0,0.0,55.0,0.0,65.0,0.0,225.0,18.0,46.0,0.0,104.0,0.0,421.0,0.0,195.0,0.0,22.0,0.0,98.0,0.0,20.0,72.0,12.0,111.0,8.0,101.0,79.0,343.0,26.0,61.0,21.0,178.0,4.0,112.0,1.0,105.0,1.0,146.0,0.0]},"profile":{"price":[518.375855,519.995779,521.615704,523.235628,524.855553,526.475477,528.095402,529.715326,531.335251,532.955175,534.5751,536.195025,537.814949,539.434874,541.054798,542.674723,544.294647,545.914572,547.534496,549.154421,550.774345,552.39427,554.014195,555.634119,557.254044,558.873968,560.493893,562.113817,563.733742,565.353666,566.973591,568.593515,570.21344,571.833365,573.453289,575.073214,576.693138,578.313063,579.932987,581.552912,583.172836,584.792761,586.412685,588.03261,589.652535,591.272459,592.892384,594.512308,596.132233,597.752157,599.372082,600.992006,602.611931,604.231855,605.85178,607.471705,609.091629,610.711554,612.331478,613.951403,615.571327,617.191252,618.811176,620.431101,622.051025,623.67095,625.290875,626.910799,628.530724,630.150648,631.770573,633.390497,635.010422,636.630346,638.250271,639.870195,641.49012,643.110045,644.729969,646.349894,647.969818,649.589743,651.209667,652.829592,654.449516,656.069441,657.689365,659.30929,660.929215,662.549139,664.169064,665.788988,667.408913,669.028837,670.648762,672.268686,673.888611,675.508535,677.12846,678.748385,680.368309,681.988234,683.608158,685.228083,686.848007,688.467932,690.087856,691.707781,693.327705,694.94763,696.567555,698.187479,699.807404,701.427328,703.047253,704.667177,706.287102,707.907026,709.526951,711.146875,712.7668,714.386725,716.006649,717.626574,719.246498,720.866423,722.486347,724.106272,725.726196,727.346121,728.966045,730.58597,732.205895,733.825819,735.445744,737.065668,738.685593,740.305517,741.925442,743.545366,745.165291,746.785216,748.40514,750.025065,751.644989,753.264914,754.884838,756.504763,758.124687,759.744612,761.364536,762.984461,764.604386,766.22431,767.844235,769.464159,771.084084,772.704008,774.323933,775.943857,777.563782],"net":[-263818942.37539,-263439701.036805,-262915725.258476,-262243664.780092,-261420233.392175,-260442200.451422,-259306379.071048,-258009610.869902,-256548747.230832,-254920627.09035,-253122051.355377,-251149754.115545,-249000370.887888,-246670404.191146,-244156186.79597,-241453843.032015,-238559248.550607,-235467988.941053,-232175317.578952,-228676113.047151,-224964836.416575,-221035488.60889,-216881567.991552,-212496028.284911,-207871236.799057,-202998932.973695,-197870187.176946,-192475359.737343,-186804060.245643,-180845107.275573,-174586488.839492,-168015324.117038,-161117827.269806,-153879274.476382,-146283975.679138,-138315252.912286,-129955427.461254,-121185818.464612,-111986755.887204,-102337611.041071,-92216847.983391,-81602099.153406,-70470268.501486,-58797665.095742,-46560169.753386,-33733436.630781,-20293130.921343,-6215202.866291,8523802.799447,23946404.035372,40073808.649805,56925516.0432,74518899.431804,92868775.638196,111986970.60408,131881889.672124,152558102.351565,174015951.68633,196251198.45426,219254710.221014,243012204.744587,267504056.380613,292705172.992484,318584949.453924,345107302.18646,372230787.35136,399908803.373668,428089876.478557,456718025.93309,485733203.774666,515071802.032946,544667218.870406,574450473.725657,604350860.481416,634296626.92156,664215668.304966,694036222.77005,723687556.485579,753100626.961408,782208713.699594,810948006.366885,839258141.863037,867082683.001519,894369532.964196,921071281.193606,947145477.901988,972554835.864314,997267359.587633,1021256403.279582,1044500660.250016,1066984087.451911,1088695769.78738,1109629729.563947,1129784687.082064,1149163778.768956,1167774239.551651,1185627056.29199,1202736599.099784,1219120237.20975,1234797945.867741,1249791910.336867,1264126132.719483,1277826046.811738,1290918145.67816,1303429626.068551,1315388053.211625,1326821048.921658,1337756005.35739,1348219826.186788,1358238696.346258,1367837881.046598,1377041554.177298,1385872655.801441,1394352778.020005,1402502078.120156,1410339217.609396,1417881325.477237,1425143983.818484,1432141233.796168,1438885599.815822,1445388129.723413,1451658448.823312,1457704825.536334,1463534246.576503,1469152499.614115,1474564261.506952,1479773190.315993,1484782019.472057,1489592652.620427,1494206257.837473,1498623360.082462,1502843930.915361,1506867474.674519,1510693110.46382,1514319649.445139,1517745667.067008,1520969569.9831,1523989657.523762,1526804177.679972,1529411377.641833,1531809549.00335,1533997067.802349,1535972429.609815,1537734279.917513,1539281440.09769,1540612929.22485,1541727982.05842,1542626063.487454,1543306879.735605,1543770386.617381,1544016795.126099,1544046574.620885,1543860453.865192,1543459420.153356,1542844716.745207,1542017838.812091,1540980528.081338,1539734766.350379,1538282768.026674,1536626971.835464,1534770031.824186]},"by_expiry":{"exp":["2026-12-04","2026-12-07","2026-12-09","2026-12-11","2026-12-18","2026-12-24","2026-12-31","2027-01-08","2027-01-15","2027-02-19","2027-03-19","2027-04-16","2027-05-21","2027-06-17","2027-09-17","2027-12-17"],"net":[161210816.719969,24476729.308262,4616777.684085,29770061.733128,195867547.42209,10071929.378904,7122478.454332,1563548.019842,249843970.787588,82352562.482629,5362269.751824,2375198.127475,9636502.669242,6424013.339464,5444895.663867,14808704.824182]},"contracts":3203,"total_oi":2238567.0},"after":{"label":"after","spot":646.3,"time_ref":"2026-12-02T16:00:00-05:00","net_gex":784859371.673623,"call_gex":1425994748.888479,"put_gex":-641135377.214856,"regime":"positive","flip":595.960418,"call_wall":700.0,"put_wall":600.0,"largest_net_strike":700.0,"share_0_7d":0.168483,"share_expiring_today":0.0,"strikes":[495.0,497.5,500.0,502.5,505.0,507.5,510.0,512.5,515.0,517.5,520.0,522.5,525.0,527.5,530.0,532.5,535.0,537.5,540.0,542.5,545.0,547.5,550.0,552.5,555.0,557.5,560.0,562.5,565.0,567.5,570.0,572.5,575.0,577.5,580.0,582.5,585.0,587.5,590.0,592.5,595.0,597.5,600.0,602.5,605.0,607.5,610.0,612.5,615.0,617.5,620.0,622.5,625.0,627.5,630.0,632.5,635.0,637.5,640.0,642.5,645.0,647.5,650.0,652.5,655.0,657.5,660.0,662.5,665.0,667.5,670.0,672.5,675.0,677.5,680.0,682.5,685.0,687.5,690.0,692.5,695.0,697.5,700.0,702.5,705.0,707.5,710.0,712.5,715.0,720.0,725.0,730.0,735.0,740.0,745.0,750.0,755.0,760.0,765.0,770.0,775.0,780.0,785.0,790.0,795.0,800.0,805.0],"by_bucket":{"all":{"call":[12377.126387,0.0,3104210.285662,0.0,7514.670726,1895.776551,1057737.014546,7471.929715,71288.741619,13877.788286,1117093.46315,7293.840845,113647.739373,984.707815,1149647.153134,2374.146568,82978.371923,2189.027512,4781708.657058,14266.845933,66939.782944,0.0,3762242.270356,6665.696765,283246.494618,48396.348224,5922283.785752,95501.658773,969356.927164,85367.749086,4130596.145976,100464.474059,2112052.556579,127873.038951,5506305.743195,264416.266005,1734569.565665,230507.949141,5361347.567895,607811.106965,2637617.133534,419877.022931,28907295.536594,510163.636891,3905558.44922,453040.125791,10462126.04159,705297.648607,6023441.248508,1772514.225019,31426716.815882,1695018.538602,13602099.108554,2553090.266408,31391269.085358,2660027.517533,38319422.30953,2395754.676816,42344027.687218,12328501.979379,18283048.859824,7233052.051182,92618305.278805,5328744.150434,19383917.53756,4748001.627503,41222127.091118,9797013.537872,26243876.13191,2286392.536726,55515493.762825,2298115.560806,19124286.767648,2440331.075107,68460109.588064,2407358.817433,9011358.998905,1873062.961743,18783381.705629,1860010.457474,12700625.902707,529575.136302,171682556.165908,327847.722026,14991144.953644,200759.651657,20364332.427671,58764.659655,14765546.0579,37886781.51059,14195261.542151,33198348.148459,13527529.804459,24787116.838026,5442721.526113,109815081.011623,4754321.630523,14228075.103963,2975078.31469,12295789.122907,6121749.893646,24525523.172477,3090670.362473,5504912.026202,1008906.395015,43046579.194672,1016844.462237],"put":[-248313.01886,-2600.598289,-14558033.766469,-235729.283721,-739712.738339,-18285.703675,-5175685.006813,-532828.108525,-1150218.928863,-30703.24459,-9641150.660147,-28116.471045,-915838.407289,-290467.909475,-8172070.118318,-39122.140156,-1653067.667399,-63301.189528,-12584952.271035,-73144.684666,-2550654.320169,-26541.226428,-21661312.749349,-118222.106828,-3240064.344238,-452976.59488,-13474413.553789,-160961.384234,-2536317.57105,-100297.520604,-15839747.536093,-176855.738993,-4981891.452739,-554665.186001,-21073105.824453,-280413.575983,-4915935.561539,-279960.326666,-15416703.954165,-717085.058538,-5494027.848764,-1138469.686533,-53438305.478561,-1003992.51419,-6309966.548601,-696392.381471,-22713393.520702,-4051193.633607,-9928928.504719,-1191685.387213,-30403362.593611,-2577445.597056,-13479011.298624,-4401120.241085,-33001014.877125,-2975018.472726,-8445253.201989,-2121358.31431,-34219358.700414,-1079456.440452,-10184959.269658,-2838214.674336,-34987248.647614,-850251.885031,-4349205.977752,0.0,-24903876.171156,0.0,-8800117.084729,0.0,-14618834.387342,0.0,-2277870.474098,0.0,-15442600.068564,-31761.882176,-1313364.752364,0.0,-5565573.153572,0.0,-1913731.468561,0.0,-29625873.999829,0.0,-1259527.886232,0.0,-4233070.267862,0.0,-1071285.871864,-8646998.049762,-628586.393042,-2521813.318297,-243342.881667,-4622917.875581,-297029.75589,-7525316.136312,-123697.918826,-3344821.479802,-8070.160085,-2494265.312817,-4956.105948,-3239737.144345,-741.975223,-1254545.888001,-1695.204263,-2286989.438071,0.0]},"0-7d":{"call":[3047.163732,0.0,8652.849538,0.0,754.657758,1895.776551,5706.70175,7471.929715,2822.706957,13877.788286,5669.485749,7293.840845,15368.458549,984.707815,22017.598614,2374.146568,18373.215059,2189.027512,19144.407022,14266.845933,8562.938337,0.0,116557.836117,0.0,94264.121397,21487.990934,235807.188002,16828.723642,50165.858071,22954.816957,315106.172298,55582.717279,72374.573107,51979.752677,319932.479124,118740.277668,678510.088623,89736.941554,473365.188241,303572.820433,732562.539987,194567.882068,1825189.995451,493407.037465,1147586.749343,431819.998425,1165926.587914,686816.543863,1729556.835042,1740445.424495,2560688.225262,1546104.188643,3659553.655695,2228390.910289,6300893.931798,2453415.916151,10900282.535609,2243964.102299,13463065.834079,11760115.253778,8575139.392881,6795701.694697,20986424.876081,5117552.087798,12108732.326341,4642036.792312,16768558.381791,9660529.534358,17250479.800302,2054915.718929,28004471.052529,2072722.111881,8824133.532991,1847205.597561,21441286.91674,2314235.542535,2554420.438095,1796535.27475,3924912.800315,1487500.948453,3016029.943482,529575.136302,6081803.417395,327847.722026,1211074.1125,200759.651657,784269.294211,58764.659655,277622.387024,1276729.46135,624136.64727,260055.826116,396193.548356,294085.603958,102205.724647,1205651.969542,93249.116642,47266.435105,96317.570246,65819.430461,54217.157404,74008.837581,29538.220265,47119.416085,17352.09696,185388.189576,82956.028993],"put":[-37786.075442,-1506.97694,-91174.73357,-235729.283721,-146096.624633,-18285.703675,-97774.60187,-532828.108525,-213948.936877,-30703.24459,-299360.896474,-28116.471045,-197550.414897,-290467.909475,-79467.651165,-39122.140156,-336348.1309,-63301.189528,-130317.489162,-73144.684666,-61233.165603,-22442.160682,-100679.553173,-29987.18882,-177992.628079,-198386.31438,-363325.287001,-41857.347861,-181948.934339,-24522.333268,-364539.151,-76018.082336,-230104.884542,-372719.296374,-742275.611777,-115158.519079,-855015.445115,-168331.73462,-1460544.830675,-282654.149313,-1087226.785393,-844582.294921,-2795382.53376,-885681.565798,-1435492.838563,-576394.671935,-3043077.393344,-3862625.854268,-4306829.442653,-1063123.09372,-4898610.34808,-2272637.343247,-4188399.208715,-4093990.944809,-6669722.075022,-2386336.29332,-3424234.186655,-1922930.321137,-5537174.17447,-1079456.440452,-3428450.277834,-2486956.456325,-5909013.200811,-850251.885031,-1038452.783507,0.0,-1148579.405034,0.0,-252257.959732,0.0,-238237.085083,0.0,-251056.187862,0.0,-75769.994329,-31761.882176,-29349.513517,0.0,-9251.227566,0.0,-2131.013736,0.0,0.0,0.0,-3676.906265,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-1289.508116,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},"8-30d":{"call":[8919.992852,0.0,527054.616278,0.0,6285.223213,0.0,53857.352849,0.0,41239.538179,0.0,303878.783662,0.0,95074.645506,0.0,438584.207249,0.0,48773.93074,0.0,421139.892229,0.0,55935.527414,0.0,1049575.241158,6665.696765,169493.277681,26908.35729,893954.867214,78672.93513,805650.150534,62412.932129,1482626.228225,44881.75678,1407995.928217,75893.286274,1811315.563836,145675.988337,796123.812108,140771.007587,1773901.202341,304238.286531,1472302.928204,225309.140863,8686245.861698,16756.599426,2175660.257566,21220.127366,3543816.327434,18481.104744,3359794.042549,32068.800524,14613590.606223,148914.349959,8004322.554318,324699.356119,11858733.27157,206611.601381,4376018.984039,151790.574517,16285679.02761,568386.725601,8635092.950006,437350.356485,34395857.823994,211192.062636,6452527.199519,105964.835191,12599420.222405,136484.003514,8115294.490574,231476.817797,18855728.843554,225393.448925,8280576.217605,593125.477546,31972646.231484,93123.274898,5598150.489888,76527.686993,8002281.109854,372509.50902,9068843.672467,0.0,38069879.969818,0.0,12923381.535518,0.0,10342722.338635,0.0,12858349.241551,9493036.652705,11138929.703052,11145657.25722,10343231.345213,11406392.194747,4553984.5402,10584967.686627,4065673.866277,3496499.100098,2734090.782741,5564682.879364,5262248.441096,8650322.121822,2881876.12907,684687.439948,821697.854593,6194656.560482,791442.822476],"put":[-126421.63905,-1093.621349,-1493143.782748,0.0,-294792.332367,0.0,-1038896.044176,0.0,-551006.36806,0.0,-766443.755451,0.0,-559070.326068,0.0,-1441180.123475,0.0,-1041216.122068,0.0,-1782947.69748,0.0,-2231346.891535,-4099.065746,-6140427.919259,-88234.918008,-2290679.337922,-254590.280499,-2773633.35311,-119104.036372,-1477077.241524,-75775.187336,-4504711.190195,-100837.656657,-3883268.767074,-181945.889627,-5569130.275315,-165255.056904,-2932977.995048,-111628.592046,-5500622.002904,-434430.909225,-3356251.167591,-293887.391612,-24883896.343056,-118310.948392,-3416223.78462,-119997.709535,-7276141.427342,-188567.779339,-4588449.038968,-128562.293493,-8367468.250776,-304808.253809,-6906994.54245,-307129.296276,-12436240.243507,-588682.179406,-3899478.90663,-198427.993174,-9865388.022329,0.0,-5994825.09147,-351258.218011,-12500398.607779,0.0,-2379184.297839,0.0,-13214776.728074,0.0,-2158880.47364,0.0,-6310890.763312,0.0,-1560948.586436,0.0,-6142437.477482,0.0,-884653.295554,0.0,-1375903.208074,0.0,-833274.988084,0.0,-13523544.323559,0.0,-1009510.606043,0.0,-829688.45887,0.0,-727559.051925,-2813618.208654,-336469.235467,-51860.19979,-102773.337888,-161369.542912,-27426.813703,-460398.7795,-24926.098594,-25258.424276,-3455.29867,-673291.067307,-3250.399362,-7806.242558,-741.975223,-712.12341,0.0,-10916.699996,0.0]},"31-90d":{"call":[409.969804,0.0,1195233.604654,0.0,474.789755,0.0,810278.597919,0.0,27226.496483,0.0,298604.188216,0.0,3204.635318,0.0,390447.547664,0.0,15831.226125,0.0,3014800.774592,0.0,2441.317192,0.0,1504560.442245,0.0,19489.095539,0.0,3773771.11389,0.0,71766.036967,0.0,1682499.449117,0.0,182928.15706,0.0,1900104.317351,0.0,88212.857359,0.0,2513982.146783,0.0,186452.851748,0.0,11730097.46391,0.0,401422.29508,0.0,4799496.11766,0.0,610201.632947,0.0,10624132.551647,0.0,1242756.495906,0.0,10943928.567286,0.0,22577168.668963,0.0,9486791.270404,0.0,742311.000992,0.0,29064436.6362,0.0,441692.102991,0.0,8379080.658302,0.0,501351.594191,0.0,6846036.690008,0.0,900130.285835,0.0,11111704.769182,0.0,542703.800235,0.0,5084844.95755,0.0,328685.291664,0.0,114210641.817195,0.0,369641.837506,0.0,5926184.201146,0.0,750285.189534,21289043.847371,1274935.105797,18065120.427348,2415822.406403,5498932.976529,298258.747554,89170958.841912,282723.519717,5971564.984407,116445.245464,5330470.951351,544052.573125,8209467.458236,120318.71374,3465083.787354,16528.11126,23679568.768485,21178.974476],"put":[-84105.304368,0.0,-4519761.635417,0.0,-298823.781339,0.0,-2712475.291528,0.0,-385263.623927,0.0,-3718439.952649,0.0,-159217.666324,0.0,-4617046.277648,0.0,-275503.414431,0.0,-4304423.101977,0.0,-258074.263031,0.0,-8731260.119036,0.0,-771392.378237,0.0,-5002140.886014,0.0,-385584.709269,0.0,-8064799.122236,0.0,-513102.256296,0.0,-9464159.903374,0.0,-590784.258315,0.0,-6646635.626844,0.0,-364061.810896,0.0,-15193625.985522,0.0,-483301.195587,0.0,-8386598.94401,0.0,-520935.412822,0.0,-11253717.482168,0.0,-566581.171984,0.0,-11474789.932499,0.0,-474906.473401,0.0,-12136951.915021,0.0,-357281.543923,0.0,-12045637.476515,0.0,-397625.472248,0.0,-7034075.418565,0.0,-36048.975873,0.0,-6094629.377717,0.0,-48885.951595,0.0,-4925002.118295,0.0,-36633.384982,0.0,-3104232.75007,0.0,-745389.284921,0.0,-8242676.406219,0.0,-22508.838477,0.0,-1775142.688577,0.0,-11366.882453,-3147319.657977,-4437.324292,-1463875.501648,0.0,-1868889.163191,0.0,-4989308.307274,-9883.558641,-728820.073764,-1907.155962,-432217.099649,-1705.706586,-423160.282837,0.0,-712759.311153,0.0,-304889.928025,0.0]},">90d":{"call":[0.0,0.0,1373269.215193,0.0,0.0,0.0,187894.362028,0.0,0.0,0.0,508941.005522,0.0,0.0,0.0,298597.799606,0.0,0.0,0.0,1326623.583215,0.0,0.0,0.0,1091548.750835,0.0,0.0,0.0,1018750.616647,0.0,41774.881593,0.0,650364.296336,0.0,448753.898196,0.0,1474953.382884,0.0,171722.807574,0.0,600099.030529,0.0,246298.813595,0.0,6665762.215535,0.0,180889.147232,0.0,952887.008581,0.0,323888.73797,0.0,3628305.432751,0.0,695466.402636,0.0,2287713.314705,0.0,465952.12092,0.0,3108491.555125,0.0,330505.515945,0.0,8171585.94253,0.0,380965.908709,0.0,3475067.82862,0.0,376750.246842,0.0,1809257.176735,0.0,1119446.731216,0.0,3934471.670658,0.0,316084.270687,0.0,1771342.83791,0.0,287066.995095,0.0,13320230.9615,0.0,487047.468121,0.0,3311156.593678,0.0,879289.23979,5827971.549164,1157260.086032,3727514.637775,372282.504487,7587706.062792,488272.513712,8853502.513542,312675.127887,4712744.584353,28224.716239,1334815.861731,261231.72202,7591724.754838,58937.299397,1308021.382814,153328.332201,12986965.676128,121266.636292],"put":[0.0,0.0,-8453953.614735,0.0,0.0,0.0,-1326539.069239,0.0,0.0,0.0,-4856906.055573,0.0,0.0,0.0,-2034376.06603,0.0,0.0,0.0,-6367263.982415,0.0,0.0,0.0,-6688945.157881,0.0,0.0,0.0,-5335314.027663,0.0,-491706.685917,0.0,-2905698.072663,0.0,-355415.544827,0.0,-5297540.033987,0.0,-537157.863061,0.0,-1808901.493741,0.0,-686488.084884,0.0,-10565400.616222,0.0,-974948.72983,0.0,-4007575.756006,0.0,-512714.610277,0.0,-5883566.512587,0.0,-1817036.375474,0.0,-2420262.626097,0.0,-646633.635303,0.0,-6679844.588594,0.0,-404402.356432,0.0,-4532199.362509,0.0,-533943.424158,0.0,-3506444.619483,0.0,-6352929.675484,0.0,-1975077.161229,0.0,-416979.748205,0.0,-4299390.478458,0.0,-362728.558312,0.0,-1076185.967862,0.0,-332936.18182,0.0,-7859653.270051,0.0,-223831.535446,0.0,-1628239.120416,0.0,-332359.937486,-2686060.183131,-287679.833283,-1006077.616859,-139280.035663,-2592659.169478,-269602.942188,-2075609.049537,-88888.26159,-2590742.981762,-2707.705454,-1388757.145861,0.0,-2808770.618949,0.0,-541074.453438,-1695.204263,-1971182.81005,0.0]}},"oi":{"call":[44.0,0.0,7879.0,0.0,28.0,5.0,2225.0,16.0,172.0,32.0,2382.0,16.0,255.0,2.0,2170.0,5.0,141.0,4.0,7199.0,24.0,97.0,0.0,5423.0,9.0,373.0,62.0,7004.0,116.0,975.0,90.0,4311.0,108.0,1962.0,117.0,5573.0,218.0,1420.0,186.0,4504.0,422.0,1745.0,278.0,24722.0,383.0,2246.0,246.0,6803.0,299.0,2708.0,549.0,17991.0,429.0,5525.0,540.0,15137.0,477.0,16125.0,381.0,17225.0,1852.0,4717.0,1031.0,43549.0,784.0,4515.0,753.0,15992.0,1775.0,6779.0,491.0,19466.0,587.0,7051.0,735.0,30904.0,875.0,3774.0,728.0,10644.0,915.0,6390.0,339.0,113785.0,236.0,8359.0,167.0,14594.0,56.0,9664.0,29141.0,10870.0,28680.0,12011.0,26048.0,5866.0,102638.0,7776.0,17302.0,4709.0,17093.0,10911.0,36900.0,6585.0,8210.0,2263.0,72174.0,2591.0],"put":[1411.0,29.0,40515.0,635.0,2843.0,47.0,14201.0,1306.0,3931.0,72.0,20344.0,63.0,2652.0,621.0,15339.0,81.0,4227.0,530.0,21336.0,148.0,4840.0,138.0,31359.0,254.0,4710.0,935.0,17491.0,312.0,3182.0,146.0,16671.0,280.0,4864.0,769.0,20884.0,295.0,4695.0,330.0,12918.0,609.0,4076.0,987.0,38965.0,732.0,3761.0,363.0,14169.0,1666.0,4253.0,385.0,17565.0,659.0,5347.0,920.0,14218.0,556.0,2646.0,343.0,18001.0,154.0,2833.0,461.0,15725.0,126.0,1568.0,0.0,11756.0,0.0,6031.0,0.0,7404.0,0.0,1037.0,0.0,9818.0,12.0,704.0,0.0,3442.0,0.0,1064.0,0.0,19870.0,0.0,729.0,0.0,3151.0,0.0,728.0,6586.0,487.0,2202.0,208.0,4496.0,268.0,7053.0,117.0,3515.0,9.0,2979.0,6.0,3822.0,1.0,1431.0,2.0,2808.0,0.0]},"volume":{"call":[261.0,0.0,487.0,0.0,295.0,99.0,325.0,217.0,194.0,142.0,229.0,478.0,371.0,84.0,152.0,87.0,162.0,66.0,128.0,14.0,38.0,0.0,74.0,1.0,64.0,63.0,132.0,32.0,149.0,68.0,295.0,162.0,194.0,57.0,241.0,397.0,448.0,286.0,397.0,237.0,378.0,78.0,1603.0,333.0,473.0,68.0,411.0,282.0,626.0,224.0,4022.0,334.0,2400.0,2680.0,10610.0,6664.0,8157.0,2464.0,13670.0,2510.0,5703.0,2458.0,24621.0,2192.0,4390.0,1684.0,5692.0,2432.0,12811.0,485.0,4245.0,380.0,3288.0,830.0,4942.0,255.0,1058.0,251.0,2348.0,126.0,901.0,93.0,12561.0,44.0,897.0,13.0,946.0,5.0,555.0,2658.0,3753.0,1421.0,5371.0,2118.0,3582.0,7785.0,70.0,285.0,445.0,1310.0,72.0,299.0,79.0,109.0,72.0,1734.0,31.0],"put":[3440.0,10.0,995.0,12.0,100.0,10.0,535.0,1.0,118.0,2.0,661.0,30.0,130.0,1004.0,589.0,3.0,398.0,5.0,1270.0,17.0,325.0,10.0,2149.0,134.0,329.0,96.0,1254.0,256.0,491.0,51.0,1974.0,240.0,1682.0,328.0,1949.0,304.0,1083.0,1348.0,1747.0,681.0,2117.0,1774.0,7845.0,1664.0,2869.0,1478.0,5196.0,2076.0,3523.0,1353.0,6341.0,1456.0,6504.0,3347.0,8348.0,3320.0,1549.0,519.0,1541.0,81.0,502.0,62.0,1078.0,36.0,144.0,0.0,201.0,0.0,89.0,0.0,55.0,0.0,65.0,0.0,225.0,18.0,46.0,0.0,104.0,0.0,421.0,0.0,195.0,0.0,22.0,0.0,98.0,0.0,20.0,72.0,12.0,111.0,8.0,101.0,79.0,343.0,26.0,61.0,21.0,178.0,4.0,112.0,1.0,105.0,1.0,146.0,0.0]},"profile":{"price":[517.04,518.65575,520.2715,521.88725,523.503,525.11875,526.7345,528.35025,529.966,531.58175,533.1975,534.81325,536.429,538.04475,539.6605,541.27625,542.892,544.50775,546.1235,547.73925,549.355,550.97075,552.5865,554.20225,555.818,557.43375,559.0495,560.66525,562.281,563.89675,565.5125,567.12825,568.744,570.35975,571.9755,573.59125,575.207,576.82275,578.4385,580.05425,581.67,583.28575,584.9015,586.51725,588.133,589.74875,591.3645,592.98025,594.596,596.21175,597.8275,599.44325,601.059,602.67475,604.2905,605.90625,607.522,609.13775,610.7535,612.36925,613.985,615.60075,617.2165,618.83225,620.448,622.06375,623.6795,625.29525,626.911,628.52675,630.1425,631.75825,633.374,634.98975,636.6055,638.22125,639.837,641.45275,643.0685,644.68425,646.3,647.91575,649.5315,651.14725,652.763,654.37875,655.9945,657.61025,659.226,660.84175,662.4575,664.07325,665.689,667.30475,668.9205,670.53625,672.152,673.76775,675.3835,676.99925,678.615,680.23075,681.8465,683.46225,685.078,686.69375,688.3095,689.92525,691.541,693.15675,694.7725,696.38825,698.004,699.61975,701.2355,702.85125,704.467,706.08275,707.6985,709.31425,710.93,712.54575,714.1615,715.77725,717.393,719.00875,720.6245,722.24025,723.856,725.47175,727.0875,728.70325,730.319,731.93475,733.5505,735.16625,736.782,738.39775,740.0135,741.62925,743.245,744.86075,746.4765,748.09225,749.708,751.32375,752.9395,754.55525,756.171,757.78675,759.4025,761.01825,762.634,764.24975,765.8655,767.48125,769.097,770.71275,772.3285,773.94425,775.56],"net":[-266017471.418859,-265797299.606204,-265433888.488153,-264923754.428823,-264263522.466587,-263449926.389677,-262479805.07443,-261350094.705054,-260057816.560557,-258600060.138188,-256973961.481739,-255176676.694966,-253205350.741647,-251057081.759958,-248728881.24441,-246217630.567668,-243520034.420549,-240632571.834834,-237551445.514181,-234272530.227915,-230791321.017004,-227102881.918925,-223201795.838699,-219082116.080049,-214737319.909234,-210160264.363532,-205343144.34811,-200277452.903186,-194953943.383791,-189362593.193588,-183492568.668836,-177332190.733514,-170868901.05456,-164089228.625352,-156978756.999388,-149522092.781712,-141702836.453253,-133503557.136067,-124905773.481481,-115889943.448019,-106435466.295923,-96520700.620512,-86123002.636261,-75218789.166256,-63783629.850022,-51792372.92402,-39219308.529493,-26038372.847751,-12223395.451832,2251608.892575,17412104.119385,33282654.14502,49886504.922167,67245132.391733,85377763.200503,104300876.708518,124027698.304978,144567695.308947,165926087.6823,188103386.36861,211094972.248401,234890728.44014,259474737.968412,284825057.67588,310913577.703912,337705973.956254,365161758.755692,393234432.482789,421871736.436069,451016004.567013,480604609.213922,510570493.576178,540842781.515758,571347453.416981,602008075.333525,632746567.544119,663483997.946458,694141385.448382,724640498.653953,754904635.663696,784859371.673623,814433262.218286,843558491.303185,872171455.25282,900213274.8024,927630229.726232,954374112.070405,980402495.794056,1005678922.281315,1030173002.732206,1053860439.849898,1076722972.495775,1098748248.071853,1119929628.30676,1140265934.866278,1159761141.786142,1178424022.139243,1196267756.610318,1213309511.767887,1229569995.806334,1245072999.39106,1259844928.987911,1273914339.705493,1287311474.23712,1300067813.969385,1312215647.738899,1323787663.079661,1334816564.123857,1345334719.611614,1355373843.743665,1364964711.88861,1374136912.446491,1382918635.485493,1391336498.120625,1399415406.002784,1407178449.743134,1414646834.618575,1421839841.495085,1428774816.570534,1435467187.278798,1441930501.512352,1448176487.20872,1454215129.303283,1460054761.071545,1465702166.961444,1471162694.143124,1476440370.171663,1481538024.359156,1486457410.677943,1491199330.25845,1495763751.795488,1500149928.42896,1504356509.912565,1508381649.122023,1512223102.178328,1515878321.66808,1519344542.629848,1522618861.141057,1525698305.483522,1528579899.987293,1531260721.75274,1533737950.53063,1536008912.101013,1538071115.535687,1539922284.757764,1541560384.827473,1542983643.387797,1544190567.698847,1545179957.677819,1545950915.343791,1546502851.044948,1546835486.821447,1546948857.231307,1546843307.940231,1546519492.35014,1545978366.515817,1545221182.57505,1544249480.895231,1543065081.118758,1541670072.270867,1540066802.076683]},"by_expiry":{"exp":["2026-12-04","2026-12-07","2026-12-09","2026-12-11","2026-12-18","2026-12-24","2026-12-31","2027-01-08","2027-01-15","2027-02-19","2027-03-19","2027-04-16","2027-05-21","2027-06-17","2027-09-17","2027-12-17"],"net":[156886421.057415,23741462.370862,4477525.263934,28582854.783252,185560565.847787,9883252.708757,6930319.060843,1535688.755686,243315779.263886,81340276.857764,4712786.315789,2283437.579897,9531747.145033,6091382.411794,5328223.175416,14657649.075509]},"contracts":3203,"total_oi":2238567.0},"path":{"time":["04:00","04:05","04:10","04:15","04:20","04:25","04:30","04:40","04:45","04:50","04:55","05:00","05:05","05:10","05:15","05:20","05:25","05:30","05:40","05:50","05:55","06:00","06:05","06:20","06:25","06:30","06:35","06:40","06:45","06:50","06:55","07:00","07:05","07:10","07:15","07:20","07:25","07:30","07:35","07:40","07:45","07:50","07:55","08:00","08:05","08:10","08:15","08:20","08:25","08:30","08:35","08:40","08:45","08:50","08:55","09:00","09:05","09:10","09:15","09:20","09:25","09:30","09:35","09:40","09:45","09:50","09:55","10:00","10:05","10:10","10:15","10:20","10:25","10:30","10:35","10:40","10:45","10:50","10:55","11:00","11:05","11:10","11:15","11:20","11:25","11:30","11:35","11:40","11:45","11:50","11:55","12:00","12:05","12:10","12:15","12:20","12:25","12:30","12:35","12:40","12:45","12:50","12:55","13:00","13:05","13:10","13:15","13:20","13:25","13:30","13:35","13:40","13:45","13:50","13:55","14:00","14:05","14:10","14:15","14:20","14:25","14:30","14:35","14:40","14:45","14:50","14:55","15:00","15:05","15:10","15:15","15:20","15:25","15:30","15:35","15:40","15:45","15:50","15:55","16:00","16:05","16:10","16:15","16:20","16:25","16:30","16:35","16:40","16:45","16:55","17:00","17:05","17:10","17:15","17:25","17:35","17:40","17:45","17:55","18:00","18:05","18:10","18:15","18:20","18:25","18:30","18:35","18:40","18:50","18:55"],"open":[642.0422,641.1,644.02,644.5,645.24,645.04,644.33,644.1,643.5,642.1931,642.5,642.58,642.95,642.6,642.6,642.75,642.5,643.215,643.26,643.4,643.45,643.8318,643.42,644.1,644.2,644.4,644.69,644.1,644.1,645.41,645.4,645.9,647.73,648.0,648.05,647.8282,649.0,649.0,648.3597,649.0,650.87,650.55,650.72,651.0,649.3,650.7,649.8,649.69,649.42,650.0,651.1,650.98,650.82,650.5,652.01,652.3,651.55,651.26,651.4114,650.22,650.0,651.38,652.07,646.4,647.945,647.2838,645.0,642.405,642.615,642.545,642.23,641.04,639.4523,639.31,639.13,638.95,639.66,639.72,637.8,638.04,639.74,641.055,642.61,641.51,639.92,641.62,642.7164,643.105,644.403,645.6883,645.98,644.29,643.86,644.835,644.29,645.405,645.125,645.535,645.99,646.7699,647.345,646.29,645.57,645.19,646.0547,645.23,644.87,645.37,645.45,644.76,643.74,643.3,643.8,643.66,643.57,642.98,642.805,641.97,641.89,640.51,640.2761,640.71,640.335,640.1075,642.115,641.895,642.15,642.425,643.76,644.29,644.54,644.49,645.35,645.893,646.08,646.77,646.47,646.06,645.035,646.51,647.25,645.9,646.08,645.57,645.55,644.0001,645.5,644.81,645.01,645.2099,644.9,645.49,644.6061,645.409,645.0,644.5,644.59,644.0355,643.7,643.4,644.32,642.3782,642.0,641.5935,641.01,643.0,641.06,641.81,641.82,640.99],"high":[643.58,644.01,644.04,644.98,645.57,645.04,644.33,644.2,643.5,642.87,642.9,642.58,643.0,642.6,642.6,642.75,643.5,643.54,643.8,643.4,643.7,644.0,643.53,644.1,644.2,644.4,644.69,644.1,644.7,645.41,645.4,647.3,648.0,648.0,648.24,649.407,649.0,649.0,648.9,651.3654,651.79,651.2894,651.5,651.2,650.8118,650.7,649.8,649.69,650.5,652.5,651.1,651.1,651.5,651.99,652.5,652.5,651.55,652.0,651.4114,650.35,651.9,655.75,652.07,651.89,648.84,648.39,645.92,643.9799,643.51,643.3199,643.5,641.81,640.21,640.955,640.23,639.87,640.16,639.72,639.02,639.93,641.23,642.7,642.98,641.51,641.65,643.0,643.23,644.88,645.85,646.6899,646.015,644.81,644.9999,644.98,645.69,645.74,645.61,646.22,646.72,647.405,647.5,646.6,646.24,646.06,646.2,645.45,645.42,645.6799,645.465,644.79,643.8,644.195,644.17,643.97,643.92,643.82,646.99,642.3699,642.495,640.99,641.25,640.71,640.59,642.04,642.54,642.4,642.69,643.988,644.39,644.835,644.75,645.34,646.08,647.32,646.97,646.805,646.54,646.31,646.8,647.25,647.6,646.804,646.08,645.57,645.55,645.01,645.5,644.96,645.01,645.2099,644.9,645.49,644.6061,645.409,645.0,644.84,644.59,644.0355,643.71,643.4,644.32,642.3782,642.6267,642.01,642.7,643.0,641.06,641.81,642.02,640.99],"low":[640.582,641.1,644.0,644.25,645.2,645.0,644.33,643.92,643.41,642.1931,642.5,642.58,642.95,642.6,642.6,642.68,642.5,643.215,643.26,643.25,643.45,643.52,643.42,644.04,644.13,644.4,644.69,644.1,644.1,645.41,645.4,645.81,647.49,647.6666,647.4034,647.8282,648.62,648.9,648.3597,649.0,650.6,650.55,650.5911,650.0,649.3,649.6,649.3,649.69,649.42,650.0,650.9,650.8465,650.0,649.83,652.0,651.87,651.01,651.0,650.1,650.13,649.83,648.82,646.54,645.69,645.9304,645.0,642.11,641.67,640.81,641.9,640.03,639.19,639.11,638.7225,638.61,638.55,639.14,637.825,637.707,637.905,639.2201,641.02,641.181,639.53,639.69,641.191,642.0005,642.22,643.95,645.6883,644.24,643.1,643.69,644.03,644.29,645.08,645.0,645.2504,645.8701,646.4301,646.0,645.22,645.2,643.9836,644.33,644.26,644.7501,645.27,644.615,643.6792,643.07,643.101,643.41,643.42,642.96,642.8,640.56,640.54,640.7,640.02,640.25,639.73,640.06,640.1,641.71,641.54,641.93,642.3509,643.26,644.02,643.71,644.175,645.28,645.62,646.045,646.0514,644.5705,644.59,643.45,646.3,646.3,645.52,646.08,645.11,644.0,644.0001,645.5,644.77,644.88,645.2099,644.9,645.49,644.6061,644.7317,644.8,644.5,644.21,644.0355,643.4,643.0118,644.32,642.01,642.0,641.0,640.46,642.25,641.06,641.5,641.82,640.4],"close":[642.3,643.68,644.0,644.98,645.57,645.0,644.33,643.92,643.45,642.87,642.9,642.58,643.0,642.6,642.6,642.68,643.5,643.54,643.8,643.25,643.5,644.0,643.53,644.04,644.13,644.4,644.69,644.1,644.7,645.41,645.4,646.53,648.0,647.76,648.24,648.9479,648.8975,648.9,648.9,651.3654,651.1,651.2894,651.1,650.2159,650.77,649.6,649.3,649.69,650.0,651.3,650.91,651.1,650.8,651.99,652.5,651.87,651.2665,651.73,650.1,650.35,650.76,651.8801,646.8316,647.73,647.67,645.145,642.38,642.78,642.66,641.97,641.1,639.655,639.19,639.08,638.989,639.5,639.72,637.825,638.23,639.735,641.0,642.52,641.33,639.94,641.515,643.0,643.17,644.34,645.63,646.02,644.3101,643.87,644.7201,644.35,645.405,645.295,645.61,645.99,646.675,647.2803,646.26,645.3092,645.32,646.04,645.3185,644.8375,645.26,645.45,644.825,643.74,643.35,643.705,643.75,643.6233,643.025,642.805,641.87,641.81,640.725,640.255,640.9,640.435,640.075,642.04,642.285,642.145,642.44,643.895,644.39,644.55,644.305,645.225,645.9,646.205,646.71,646.41,646.06,644.9401,646.52,647.0,646.3,646.804,646.08,645.11,644.0,645.0,645.5,644.87,644.88,645.2099,644.9,645.49,644.6061,644.7317,644.8,644.84,644.26,644.0355,643.4,643.0118,644.32,642.01,642.0,641.0,642.7,642.25,641.06,641.5,642.02,640.4],"prev_close":647.969818,"high_all":655.75,"low_all":637.70697,"last":640.4,"pre_last":650.76,"reg_open":651.380005,"reg_close":646.52002,"reg_high":655.75,"reg_low":637.70697,"after_last":640.4},"prev":null,"sentiment":{"put_call_oi":0.519881,"put_call_oi_30d":0.505806,"call_volume":212858.0,"put_volume":110884.0,"put_call_volume":0.520929,"volume_to_oi":0.144483,"atm_iv_front":0.473028,"atm_iv_30d":0.385642,"atm_iv_90d":0.431929,"expiry_front":"2026-12-04","expiry_30d":"2026-12-31","expiry_90d":"2027-02-19","expected_move_1d_pct":2.429313,"term_slope_pts":4.109914,"straddle_move_to_front_pct":3.321987,"iv_put_25d":0.388666,"iv_call_25d":0.382393,"skew_25d_pts":0.627379,"smile":{"strike":[390.0,400.0,410.0,420.0,430.0,440.0,450.0,455.0,460.0,465.0,470.0,475.0,480.0,485.0,490.0,495.0,500.0,505.0,510.0,515.0,520.0,525.0,530.0,535.0,540.0,545.0,550.0,555.0,560.0,565.0,570.0,575.0,580.0,585.0,590.0,595.0,600.0,605.0,610.0,615.0,620.0,625.0,630.0,635.0,640.0,645.0,650.0,655.0,660.0,665.0,670.0,675.0,680.0,685.0,690.0,695.0,700.0,705.0,710.0,715.0,720.0,725.0,730.0,735.0,740.0,745.0,750.0,755.0,760.0,765.0,770.0,775.0,780.0,785.0,790.0,795.0,800.0,805.0,810.0,815.0,820.0,825.0,830.0,835.0,840.0,845.0,850.0,860.0,870.0,880.0,890.0,900.0],"iv":[0.638675,0.626957,0.61768,0.583989,0.585453,0.55811,0.536382,0.536626,0.527104,0.517095,0.509526,0.502202,0.521367,0.512944,0.505376,0.496099,0.484014,0.482915,0.475713,0.466558,0.46076,0.452825,0.449468,0.44544,0.439398,0.435125,0.421942,0.423101,0.419317,0.414892,0.409826,0.407171,0.40058,0.397925,0.39411,0.39173,0.391272,0.38941,0.38465,0.382361,0.380133,0.37934,0.380743,0.380682,0.377753,0.379279,0.392004,0.391943,0.389929,0.390662,0.387793,0.387152,0.386328,0.385443,0.385657,0.386145,0.381354,0.38523,0.382513,0.386115,0.38703,0.382941,0.38764,0.391119,0.390082,0.390875,0.391241,0.396735,0.398688,0.401495,0.398932,0.406866,0.409796,0.413702,0.416876,0.420416,0.415289,0.42774,0.442388,0.446539,0.450445,0.455084,0.427496,0.464849,0.463384,0.474859,0.474126,0.456548,0.499273,0.469244,0.486333,0.536626],"cp":["P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","P","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C","C"],"expiry":"2026-12-31"},"smile_mini":{"m":[85.0,87.5,90.0,92.5,95.0,97.5,100.0,102.5,105.0,107.5,110.0,112.5,115.0],"iv":[42.36,41.44,39.97,39.15,38.28,38.07,38.26,39.03,38.66,38.61,38.32,38.49,39.06]},"unusual":[{"expiry":"2026-12-04","type":"call","strike":650.0,"volume":12487.0,"open_interest":1827.0,"vol_oi":6.834702,"premium_usd":655567.5,"otm":true},{"expiry":"2026-12-04","type":"call","strike":640.0,"volume":10668.0,"open_interest":1543.0,"vol_oi":6.913804,"premium_usd":1914906.0,"otm":false},{"expiry":"2026-12-07","type":"call","strike":665.0,"volume":9981.0,"open_interest":1442.0,"vol_oi":6.921637,"premium_usd":494059.5,"otm":true},{"expiry":"2026-12-04","type":"call","strike":635.0,"volume":6415.0,"open_interest":1591.0,"vol_oi":4.032055,"premium_usd":1988650.0,"otm":false},{"expiry":"2026-12-04","type":"call","strike":630.0,"volume":6147.0,"open_interest":1012.0,"vol_oi":6.074111,"premium_usd":3073500.0,"otm":false},{"expiry":"2026-12-04","type":"put","strike":630.0,"volume":5613.0,"open_interest":1068.0,"vol_oi":5.255618,"premium_usd":4125555.0,"otm":true}]},"sentiment_x":{"move_vs_expected_approx":0.106079},"mood":{"label":"Optimistic","score":3,"max":5,"parts":[{"signal":"Put/call volume","points":2,"why":"0.52 puts per call traded today"},{"signal":"Skew","points":0,"why":"+0.6 pts (normal fear premium)"},{"signal":"Price vs gamma flip","points":1,"why":"close above the flip 595.96: dealer hedging tends to damp moves"}],"note":"Rule of thumb, not a forecast: four option signals scored -2 (fear) to +2 (greed), summed. \u2264-4 Fearful, -3/-2 Cautious, -1..1 Neutral, 2/3 Optimistic, \u22654 Greedy."},"takeaway":"Optimistic. Today's -0.3% was smaller than options priced in; dealers are positioned to damp moves (above the flip at 595.96).","role":{"role":"damper","signals":["heavy new near-dated out-of-the-money put trading in the move's direction (1 strike, about $4.1M premium)"],"driver_signals":1,"rule":"possible driver = 2+ of: flip crossed in negative gamma with most of the move after it; negative gamma and move >= 1.5x priced in; heavy new near-dated OTM options in the move's direction. amplifier = negative gamma with one of them (or a move above priced in). damper = positive gamma with a pin or a move <= 0.6x priced in."},"prev_sentiment_date":null,"read":"Going into Wed 2 Dec, META options left dealers in <b>positive gamma<\/b> (+$811M per 1% move at the previous close of 647.97). Positive gamma means dealer hedging leans against moves (buy dips, sell rallies), which tends to dampen volatility. Key levels: gamma flip 595.20, call wall 700.00, put wall 600.00. The session closed at 646.30 (-0.26%). After the close the regime is <b>positive<\/b> with the flip at 595.96.","note":null};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = {up:css('--up'),down:css('--down'),text:css('--text'),muted:css('--muted'),line:css('--line'),gold:css('--gold'),blue:css('--blue'),panel:css('--panel')};
+const money = v => { if (v==null) return 'n/a'; const a=Math.abs(v), s=v<0?'−':'+';
+  return a>=1e9? s+'$'+(a/1e9).toFixed(2)+'B' : a>=1e6? s+'$'+(a/1e6).toFixed(1)+'M' : s+'$'+(a/1e3).toFixed(0)+'K'; };
+const px = v => v==null? 'n/a' : Number(v).toLocaleString(undefined,{maximumFractionDigits:2,minimumFractionDigits:2});
+const layout = (extra={}) => Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',
+  font:{color:C.text,size:12},margin:{l:58,r:14,t:10,b:44},hovermode:'x unified',
+  xaxis:{gridcolor:C.line,zerolinecolor:C.line},yaxis:{gridcolor:C.line,zerolinecolor:C.muted},
+  legend:{orientation:'h',y:1.12,x:0},bargap:0.15}, extra);
+const cfg = {displaylogo:false,responsive:true,modeBarButtonsToRemove:['lasso2d','select2d']};
+const vline = (x,col,name,dash='dash') => x==null?null:{type:'line',x0:x,x1:x,yref:'paper',y0:0,y1:1,line:{color:col,width:1.3,dash}};
+const vlab = (x,col,name) => x==null?null:{x:x,yref:'paper',y:1,text:name,showarrow:false,font:{color:col,size:10.5},xanchor:'left',yanchor:'top',textangle:-90};
+const hline = (y,col,name) => y==null?null:{type:'line',xref:'paper',x0:0,x1:1,y0:y,y1:y,line:{color:col,width:1.2,dash:'dash'}};
+const hlab = (y,col,name) => y==null?null:{xref:'paper',x:1,y:y,text:name+' '+px(y),showarrow:false,font:{color:col,size:10.5},xanchor:'right',yanchor:'bottom'};
+
+document.title = D.ticker+' GEX · '+D.date;
+{ const tt=D.ticker + (D.proxy? ' (options: '+D.options+')':'') + ' — gamma exposure', st=D.date_long + ' · chains: ' + D.source;
+  const te=document.getElementById('title'), se=document.getElementById('subtitle'); if(te.textContent!==tt) te.textContent=tt; if(se.textContent!==st) se.textContent=st; }
+const I = D.into, A = D.after;
+const chip = (lab,val,cls='') => `<div class="chip"><span>${lab}</span><b class="${cls}">${val}</b></div>`;
+document.getElementById('chips').innerHTML =
+  chip((D.proxy? D.options+' move':'Move'), D.move_pct==null?'n/a':(D.move_pct>=0?'+':'')+D.move_pct.toFixed(2)+'%', D.move_pct>=0?'pos':'neg') +
+  chip('Regime into session', I.regime, I.regime==='positive'?'pos':'neg') +
+  chip('Net GEX into session', money(I.net_gex), I.net_gex>=0?'pos':'neg') +
+  chip('Gamma flip', px(I.flip)) + chip('Call wall', px(I.call_wall)) + chip('Put wall', px(I.put_wall)) +
+  (A? chip('Regime after close', A.regime, A.regime==='positive'?'pos':'neg'):'') +
+  chip('≤7-day share of gamma', Math.round(I.share_0_7d*100)+'%');
+document.getElementById('read').innerHTML = D.read;
+document.getElementById('foot').textContent = 'Generated ' + D.generated + ' UTC by gex.py · ' + I.contracts + ' contracts, ' + Math.round(I.total_oi).toLocaleString() + ' open interest.';
+
+
+// ---------- simplified card ----------
+(function(){
+  const M=D.mood||{}, X=D.sentiment_x||{}, S=D.sentiment||{}, V=A||I;
+  const g=document.getElementById('gauge');
+  const arc=(a0,a1,r)=>{const p=a=>[100+r*Math.cos(Math.PI*(1-a)),105-r*Math.sin(Math.PI*(1-a))];const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0},${y0} A${r},${r} 0 0 1 ${x1},${y1}`;};
+  const cols=[C.down,'#e8833a',C.muted,'#7cc96b',C.up], names=['Fearful','Cautious','Neutral','Optimistic','Greedy'];
+  const swing=document.documentElement.classList.contains('rv');   // the needle swings in later (see "entrance")
+  let h=''; for(let k=0;k<5;k++) h+=`<path d="${arc(k/5+0.006,(k+1)/5-0.006,80)}" stroke="${cols[k]}" stroke-width="16" fill="none" opacity="${M.label===names[k]&&!swing?1:0.35}"${M.label===names[k]?' id="garc"':''}/>`;
+  if(M.score!=null){ const mx=Math.max(M.max||6,4); const f=Math.max(0,Math.min(1,(M.score/mx+1)/2)); const a=Math.PI*(1-f);
+    h+=`<g id="gneedle" data-turn="${(180-a*180/Math.PI).toFixed(1)}"><line x1="100" y1="105" x2="${100+64*Math.cos(a)}" y2="${105-64*Math.sin(a)}" stroke="${C.text}" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="100" cy="105" r="6" fill="${C.text}"/>`; }
+  g.innerHTML=h;
+  const mw=document.getElementById('moodword'); mw.textContent=M.label||'n/a'; mw.style.color=M.label?cols[names.indexOf(M.label)]:C.muted;
+  const mvx=X.move_vs_expected ?? X.move_vs_expected_approx;
+  const k=(lab,val,cls='')=>`<div class="kchip"><span>${lab}</span><b class="${cls}">${val}</b></div>`;
+  document.getElementById('kchips').innerHTML =
+    k(D.proxy?D.options+' move':'Move', D.move_pct==null?'n/a':(D.move_pct>=0?'+':'')+D.move_pct.toFixed(2)+'%', D.move_pct>=0?'pos':'neg') +
+    k('Dealer hedging', V.regime==='positive'?'Dampens moves':'Amplifies moves', V.regime==='positive'?'pos':'neg') +
+    k('vs move priced in', mvx==null?'n/a':mvx.toFixed(1)+'×', mvx>=1.5?'neg':'') +
+    k('Options’ role in the move', (D.role&&D.role.role)? D.role.role[0].toUpperCase()+D.role.role.slice(1):'n/a', D.role&&D.role.role==='possible driver'?'neg':'') +
+    k('Protection cost (IV)', X.atm_iv_30d_change==null?(S.atm_iv_30d==null?'n/a':(S.atm_iv_30d*100).toFixed(0)+'%'):(X.atm_iv_30d_change>=0?'▲ ':'▼ ')+Math.abs(X.atm_iv_30d_change).toFixed(1)+' pts', X.atm_iv_30d_change>0?'neg':'pos');
+  document.getElementById('take').textContent = D.takeaway || '';
+  // ladder: put wall, flip, call wall vs previous close -> close
+  const L=document.getElementById('ladder');
+  function ladder(){ const W=Math.max(300,Math.round(L.parentElement.clientWidth-32)), H=104, pad=Math.min(40,W*0.06);
+  L.setAttribute('viewBox',`0 0 ${W} ${H}`); L.style.height=H+'px';
+  const pts=[D.prev_close,D.close,V.put_wall,V.flip,V.call_wall].filter(v=>v!=null);
+  let lo=Math.min(...pts), hi=Math.max(...pts); const sp=(hi-lo)||hi*0.02; lo-=sp*0.12; hi+=sp*0.12;
+  const xx=v=>pad+(v-lo)/(hi-lo)*(W-2*pad); let o='';
+  if(V.flip!=null){ o+=`<rect x="${pad}" y="40" width="${Math.max(0,xx(V.flip)-pad)}" height="14" fill="${C.down}" opacity="0.18"/>`;
+                    o+=`<rect x="${xx(V.flip)}" y="40" width="${Math.max(0,W-pad-xx(V.flip))}" height="14" fill="${C.up}" opacity="0.18"/>`;
+                    o+=`<text x="${pad+2}" y="66" font-size="10" fill="${C.muted}">amplify zone</text><text x="${W-pad-2}" y="66" font-size="10" fill="${C.muted}" text-anchor="end">damp zone</text>`; }
+  else o+=`<rect x="${pad}" y="40" width="${W-2*pad}" height="14" fill="${C.line}"/>`;
+  const marks=[[V.put_wall,C.down,'Put wall'],[V.flip,C.gold,'Flip'],[V.call_wall,C.up,'Call wall']].filter(m=>m[0]!=null).sort((a,b)=>a[0]-b[0]);
+  let lastX=-999, up=true;
+  marks.forEach(([v,c,n])=>{ const x=xx(v); if(x-lastX<110) up=!up; else up=true; lastX=x;
+    o+=`<line x1="${x}" y1="36" x2="${x}" y2="58" stroke="${c}" stroke-width="3"/>`;
+    const tx=Math.max(44,Math.min(W-44,x));
+    o+=`<text x="${tx}" y="${up?28:80}" font-size="11.5" fill="${c}" text-anchor="middle" font-weight="600">${n} ${px(v)}</text>`; });
+  if(D.prev_close!=null && D.close!=null){ const a=xx(D.prev_close), b=xx(D.close), col=D.close>=D.prev_close?C.up:C.down;
+    o+=`<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${col}"/></marker></defs>`;
+    o+=`<circle cx="${a}" cy="47" r="4" fill="${C.muted}"/>`;
+    if(Math.abs(b-a)>8) o+=`<line class="lad-mv" x1="${a}" y1="47" x2="${b+(b>a?-5:5)}" y2="47" stroke="${col}" stroke-width="2.5" marker-end="url(#ah)"/>`;
+    o+=`<circle class="lad-cl" cx="${b}" cy="47" r="6" fill="${C.text}" stroke="${C.panel}" stroke-width="2"/>`;
+    const cx=Math.max(34,Math.min(W-34,b));
+    o+=`<text x="${cx}" y="${marks.length? 100:30}" font-size="11.5" fill="${C.text}" text-anchor="middle" font-weight="600">close ${px(D.close)}</text>`; }
+  L.innerHTML=o;
+  const cap=[]; const pc=D.prev_close, cl=D.close;
+  if(cl!=null&&pc!=null) cap.push(`Price ${cl>=pc?'rose':'fell'} from ${px(pc)} to ${px(cl)}.`);
+  if(V.flip!=null&&cl!=null) cap.push(cl<V.flip? `It closed below the gamma flip (${px(V.flip)}), where dealer hedging tends to make moves bigger; getting back above ${px(V.flip)} would calm things.` : `It closed above the gamma flip (${px(V.flip)}), where dealer hedging tends to calm moves; a drop below ${px(V.flip)} would make swings bigger.`);
+  if(V.put_wall!=null&&cl!=null) cap.push(V.put_wall<cl? `The put wall at ${px(V.put_wall)} is the likely floor below.` : `Price is at or below the put wall (${px(V.put_wall)}), the usual floor, so support has been tested.`);
+  if(V.call_wall!=null&&cl!=null) cap.push(V.call_wall>cl*1.002? `The call wall at ${px(V.call_wall)} is the likely ceiling above.` : `Price is at or above the call wall (${px(V.call_wall)}), so that strike acts more like a magnet than a ceiling.`);
+  document.getElementById('lcap').textContent=cap.join(' ')+' These are tendencies, not forecasts.'; }
+  ladder(); let rt, lw=L.parentElement.clientWidth;
+  window.addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(()=>{ const w=L.parentElement.clientWidth; if(w===lw) return; lw=w; ladder();
+    if(L.dataset.played){ const m=L.querySelector('.lad-mv'); if(m) m.dataset.done='1'; } },150); });
+  // expand in place
+  let drawn=false; const full=document.getElementById('full'), mb=document.getElementById('morebtn');
+  const open=(on)=>{ full.hidden=!on; mb.style.display=on?'none':'block'; mb.setAttribute('aria-expanded',on);
+    if(on && !drawn){ drawn=true; drawFull(); } if(on) full.scrollIntoView({behavior:'smooth',block:'start'}); else document.getElementById('sum').scrollIntoView({behavior:'smooth'}); };
+  mb.onclick=()=>open(true); document.getElementById('lessbtn').onclick=()=>open(false);
+  // inside the dashboard's stock panel: everything shows straight away, no show/hide buttons
+  if(document.documentElement.classList.contains('embed')){ full.hidden=false; mb.style.display='none';
+    document.getElementById('lessbtn').style.display='none'; drawn=true; drawFull(); }
+  document.getElementById('sum').addEventListener('click',e=>{ if(full.hidden && !e.target.closest('button')) open(true); });
+})();
+
+function drawFull(){
+let view = 'into', bucket = 'all';
+const views = A? [['into','Into the session'],['after','After the close']] : [['into','Into the session']];
+const buckets = [['all','All expiries'],['0-7d','0–7 days'],['8-30d','8–30 days'],['31-90d','31–90 days'],['>90d','90+ days']];
+function buttons(id, items, cur, set){ const el=document.getElementById(id); el.innerHTML='';
+  items.forEach(([k,lab])=>{ const b=document.createElement('button'); b.textContent=lab; if(k===cur) b.className='on';
+    b.onclick=()=>{set(k); buttons(id,items,k,set); drawStrike();}; el.appendChild(b); }); }
+function levels(S){ const out=[], ann=[];
+  [[D.prev_close,C.muted,'prev close'],[D.close,C.text,'close'],[S.flip,C.gold,'flip'],[S.call_wall,C.up,'call wall'],[S.put_wall,C.down,'put wall']]
+   .forEach(([x,c,n])=>{ if(x!=null){ out.push(vline(x,c,n)); ann.push(vlab(x,c,n)); } });
+  return [out, ann]; }
+function drawStrike(){ const S = view==='into'? I : A; const b = S.by_bucket[bucket];
+  const net = b.call.map((v,i)=>v+b.put[i]); const [sh,an]=levels(S);
+  Plotly.react('p_strike',[
+    {type:'bar',name:'Calls',x:S.strikes,y:b.call,marker:{color:C.up},hovertemplate:'%{y:$.3s}<extra>calls</extra>'},
+    {type:'bar',name:'Puts',x:S.strikes,y:b.put,marker:{color:C.down},hovertemplate:'%{y:$.3s}<extra>puts</extra>'},
+    {type:'scatter',mode:'markers',name:'Net',x:S.strikes,y:net,marker:{color:C.text,size:5},hovertemplate:'%{y:$.3s}<extra>net</extra>'}],
+    layout({barmode:'relative',shapes:sh,annotations:an,xaxis:{title:'Strike',gridcolor:C.line},yaxis:{title:'$ per 1% move',tickformat:'$.2s',gridcolor:C.line}}),cfg); }
+buttons('viewbar',views,view,k=>view=k); buttons('bucketbar',buckets,bucket,k=>bucket=k); drawStrike();
+
+(function(){ const S=D.sentiment||{}, X=D.sentiment_x||{};
+  if(!Object.keys(S).length){ document.getElementById('sentcard').innerHTML='<h2>Options sentiment at the close</h2><p class="note">Not available for this snapshot.</p>'; return; }
+  const f2=v=>v==null?'n/a':v.toFixed(2), pct=v=>v==null?'n/a':(v*100).toFixed(1)+'%';
+  const chg=(v,unit)=>v==null?'':`<span class="${v>=0?'pos':'neg'}" style="font-size:12px"> ${v>=0?'+':''}${v.toFixed(unit==='pts'?1:2)}${unit==='pts'?' pts':''}</span>`;
+  const pctile=k=>X[k+'_percentile']!=null?`<span style="font-size:11px;color:var(--muted)"> · ${Math.round(X[k+'_percentile'])}th pct</span>`:'';
+  const chipH=(lab,val)=>`<div class="chip"><span>${lab}</span><b>${val}</b></div>`;
+  const mvx = X.move_vs_expected ?? X.move_vs_expected_approx;
+  document.getElementById('sentchips').innerHTML =
+    chipH('Put/call (open interest)', f2(S.put_call_oi)+chg(X.put_call_oi_change)) +
+    chipH('Put/call (today’s volume)', f2(S.put_call_volume)+chg(X.put_call_volume_change)+pctile('put_call_volume')) +
+    chipH('ATM implied vol, 30d', pct(S.atm_iv_30d)+chg(X.atm_iv_30d_change,'pts')+pctile('atm_iv_30d')) +
+    chipH('Expected 1-day move', S.expected_move_1d_pct==null?'n/a':'±'+S.expected_move_1d_pct.toFixed(2)+'%') +
+    chipH('Today vs expected', mvx==null?'n/a':mvx.toFixed(1)+'×'+(X.move_vs_expected==null?' (approx.)':'')) +
+    chipH('25-delta skew', S.skew_25d_pts==null?'n/a':(S.skew_25d_pts>=0?'+':'')+S.skew_25d_pts.toFixed(1)+' pts'+chg(X.skew_25d_pts_change,'pts'));
+  const bits=[];
+  if(S.put_call_volume!=null) bits.push(S.put_call_volume>1.2?`Puts out-traded calls ${S.put_call_volume.toFixed(2)} to 1 today — traders leaned to protection or bearish bets.`:S.put_call_volume<0.7?`Calls out-traded puts (put/call ${S.put_call_volume.toFixed(2)}) — traders leaned to upside bets.`:`Put and call volume were fairly balanced (put/call ${S.put_call_volume.toFixed(2)}).`);
+  if(mvx!=null) bits.push(mvx>=1.5?`Today’s move was ${mvx.toFixed(1)}× what options had priced in — a genuine surprise.`:mvx<=0.6?`Today’s move was smaller than options had priced in (${mvx.toFixed(1)}×).`:`Today’s move was roughly what options had priced in (${mvx.toFixed(1)}×).`);
+  if(X.atm_iv_30d_change!=null) bits.push(`Implied volatility ${X.atm_iv_30d_change>=0?'rose':'fell'} ${Math.abs(X.atm_iv_30d_change).toFixed(1)} pts${X.atm_iv_30d_change>=0?', so traders are paying more for protection after the move':', so traders expect calmer days ahead'}.`);
+  if(S.skew_25d_pts!=null) bits.push(S.skew_25d_pts>0?`Downside puts cost more than upside calls (skew +${S.skew_25d_pts.toFixed(1)} pts): the usual fear premium${S.skew_25d_pts>8?', and a large one':''}.`:`Upside calls cost more than downside puts (skew ${S.skew_25d_pts.toFixed(1)} pts): unusual, a sign of chasing or squeeze demand.`);
+  if(S.term_slope_pts!=null && S.term_slope_pts>1) bits.push(`Short-dated options are dearer than long-dated ones (inverted term structure, +${S.term_slope_pts.toFixed(1)} pts): near-term stress.`);
+  if(D.options==='TLT'||D.options==='SHY') bits.push(`For ${D.options}, calls are bets on lower yields and puts on higher yields.`);
+  if(X.history_days) bits.push(`Percentiles compare with the last ${X.history_days} snapshots.`);
+  document.getElementById('sentread').textContent = bits.join(' ');
+  if(S.smile){ const sm=S.smile; const pc=sm.cp.map((c,i)=>c==='P'?i:-1).filter(i=>i>=0), cc=sm.cp.map((c,i)=>c==='C'?i:-1).filter(i=>i>=0);
+    Plotly.newPlot('p_smile',[{type:'scatter',mode:'lines+markers',name:'Puts (below price)',x:pc.map(i=>sm.strike[i]),y:pc.map(i=>sm.iv[i]*100),line:{color:C.down},marker:{size:4}},
+      {type:'scatter',mode:'lines+markers',name:'Calls (above price)',x:cc.map(i=>sm.strike[i]),y:cc.map(i=>sm.iv[i]*100),line:{color:C.up},marker:{size:4}}],
+      layout({shapes:[vline(D.close,C.text,'close')],xaxis:{title:'Strike ('+sm.expiry+')',gridcolor:C.line},yaxis:{title:'Implied vol (%)',gridcolor:C.line},margin:{l:48,r:10,t:10,b:42}}),cfg); }
+  else document.getElementById('p_smile').innerHTML='<p class="note">Not enough quotes.</p>';
+  const tx=[],ty=[]; [['Front',S.atm_iv_front,S.expiry_front],['~30 days',S.atm_iv_30d,S.expiry_30d],['~90 days',S.atm_iv_90d,S.expiry_90d]].forEach(([l,v,e])=>{ if(v!=null){ tx.push(l+'<br>'+e); ty.push(v*100);} });
+  Plotly.newPlot('p_term',[{type:'scatter',mode:'lines+markers',x:tx,y:ty,line:{color:C.blue,width:2},marker:{size:8},hovertemplate:'%{y:.1f}%<extra></extra>'}],
+    layout({showlegend:false,xaxis:{type:'category',gridcolor:C.line},yaxis:{title:'ATM implied vol (%)',gridcolor:C.line},margin:{l:48,r:10,t:10,b:52}}),cfg);
+  const U=S.unusual||[]; document.getElementById('unusual').innerHTML = U.length? '<div class="tw"><table class="u"><tr><th>Contract</th><th>Volume</th><th>Open int.</th><th>Vol/OI</th><th>Premium</th></tr>'+
+    U.map(u=>`<tr><td>${u.expiry} ${px(u.strike)} ${u.type}${u.otm?' (OTM)':''}</td><td>${Math.round(u.volume).toLocaleString()}</td><td>${Math.round(u.open_interest).toLocaleString()}</td><td>${u.vol_oi==null?'new':u.vol_oi.toFixed(1)+'×'}</td><td>${u.premium_usd==null?'n/a':money(u.premium_usd).replace('+','')}</td></tr>`).join('')+'</table></div>' : '<p class="note">None today.</p>';
+})();
+
+(function(){ const tr=[{type:'scatter',mode:'lines',name:'Into session',x:I.profile.price,y:I.profile.net,line:{color:C.blue,width:2.2},hovertemplate:'%{y:$.3s}<extra>into</extra>'}];
+  if(A) tr.push({type:'scatter',mode:'lines',name:'After close',x:A.profile.price,y:A.profile.net,line:{color:C.gold,width:1.6,dash:'dot'},hovertemplate:'%{y:$.3s}<extra>after</extra>'});
+  const [sh,an]=levels(I); sh.push({type:'line',xref:'paper',x0:0,x1:1,y0:0,y1:0,line:{color:C.muted,width:1}});
+  Plotly.newPlot('p_profile',tr,layout({shapes:sh,annotations:an,xaxis:{title:'Price',gridcolor:C.line},yaxis:{title:'Total $ per 1% move',tickformat:'$.2s',gridcolor:C.line}}),cfg); })();
+
+(function(){ const P=D.path; if(!P||!P.time){ document.getElementById('p_path').innerHTML='<p class="note">No intraday bars available.</p>'; return; }
+  const sh=[], an=[];
+  const first=P.time[0], last=P.time[P.time.length-1];
+  const shade=(a,b)=>({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:C.muted,opacity:0.09,line:{width:0}});
+  const reg0=P.time.find(t=>t>='09:30'), reg1=P.time.find(t=>t>='16:00');
+  if(reg0 && reg0!==first) sh.push(shade(first,reg0)); if(reg1) sh.push(shade(reg1,last));
+  [[P.prev_close,C.muted,'prev close'],[I.flip,C.gold,'flip'],[I.call_wall,C.up,'call wall'],[I.put_wall,C.down,'put wall']]
+   .forEach(([y,c,n])=>{ if(y!=null){ sh.push(hline(y,c,n)); an.push(hlab(y,c,n)); } });
+  const ys=[...P.low,...P.high,P.prev_close].filter(v=>v!=null); let lo=Math.min(...ys), hi=Math.max(...ys);
+  [I.flip,I.call_wall,I.put_wall].forEach(v=>{ if(v!=null && v>lo-(hi-lo)*0.6 && v<hi+(hi-lo)*0.6){ lo=Math.min(lo,v); hi=Math.max(hi,v);} });
+  const pad=(hi-lo)*0.08||1;
+  Plotly.newPlot('p_path',[{type:'candlestick',x:P.time,open:P.open,high:P.high,low:P.low,close:P.close,
+     increasing:{line:{color:C.up}},decreasing:{line:{color:C.down}},name:D.options}],
+   layout({shapes:sh,annotations:an,showlegend:false,hovermode:'x',
+     xaxis:{type:'category',rangeslider:{visible:false},nticks:9,gridcolor:C.line,title:'New York time'},
+     yaxis:{range:[lo-pad,hi+pad],gridcolor:C.line}}),cfg); })();
+
+(function(){ const S=I; Plotly.newPlot('p_oi',[
+  {type:'bar',name:'Call OI',x:S.strikes,y:S.oi.call,marker:{color:C.up,opacity:0.75}},
+  {type:'bar',name:'Put OI',x:S.strikes,y:S.oi.put.map(v=>-v),marker:{color:C.down,opacity:0.75},customdata:S.oi.put,hovertemplate:'%{customdata:,}<extra>put OI</extra>'},
+  {type:'scatter',mode:'markers',name:'Call volume today',x:S.strikes,y:S.volume.call,marker:{color:C.up,symbol:'diamond-open',size:7}},
+  {type:'scatter',mode:'markers',name:'Put volume today',x:S.strikes,y:S.volume.put.map(v=>-v),customdata:S.volume.put,hovertemplate:'%{customdata:,}<extra>put vol</extra>',marker:{color:C.down,symbol:'diamond-open',size:7}}],
+  layout({barmode:'relative',shapes:levels(S)[0],xaxis:{title:'Strike',gridcolor:C.line},yaxis:{title:'Contracts (puts shown below zero)',gridcolor:C.line}}),cfg); })();
+
+(function(){ const E=I.by_expiry; Plotly.newPlot('p_exp',[{type:'bar',x:E.exp,y:E.net,marker:{color:E.net.map(v=>v>=0?C.up:C.down)},hovertemplate:'%{x}: %{y:$.3s}<extra></extra>'}],
+  layout({xaxis:{type:'category',title:'Expiry',gridcolor:C.line,nticks:12},yaxis:{title:'Net $ per 1% move',tickformat:'$.2s',gridcolor:C.line},showlegend:false}),cfg); })();
+
+(function(){ const P=D.prev; if(!P){ document.getElementById('chgcard').innerHTML='<h2>Change in open interest since the previous snapshot</h2><p class="note">No earlier snapshot yet — this chart starts from the second day.</p>'; return; }
+  const k=I.strikes; const m=(arr,ks)=>{const o={}; ks.forEach((x,i)=>o[x]=arr[i]); return o;};
+  const pc=m(P.oi.call,P.strikes), pp=m(P.oi.put,P.strikes);
+  const dc=k.map((x,i)=>x in pc? I.oi.call[i]-pc[x] : null), dp=k.map((x,i)=>x in pp? I.oi.put[i]-pp[x] : null);
+  Plotly.newPlot('p_chg',[{type:'bar',name:'Call OI change',x:k,y:dc,marker:{color:C.up}},{type:'bar',name:'Put OI change',x:k,y:dp,marker:{color:C.down}}],
+    layout({barmode:'group',shapes:levels(I)[0],xaxis:{title:'Strike',gridcolor:C.line},yaxis:{title:'Contracts vs '+P.date,gridcolor:C.line}}),cfg); })();
+
+(function(){ const R=D.role; if(!R) return; document.getElementById('read').insertAdjacentHTML('beforeend',
+  `<p style="margin:8px 0 0"><b>Options’ role in the move: ${R.role}.</b> ${R.signals.length? 'Signals: '+R.signals.join('; ')+'.':'No options signal stood out.'}</p><p class="note">${R.rule}</p>`); })();
+(function(){ const M=D.mood; if(!M||!M.parts) return; const el=document.getElementById('sentread');
+  el.insertAdjacentHTML('afterend', `<details style="margin:6px 0 4px"><summary>How the mood label is worked out (score ${M.score>0?'+':''}${M.score})</summary><table class="u" style="margin-top:6px"><tr><th>Signal</th><th>Reading</th><th>Points</th></tr>${M.parts.map(p=>`<tr><td>${p.signal}</td><td style="text-align:left">${p.why}</td><td>${p.points>0?'+':''}${p.points}</td></tr>`).join('')}</table><p class="note">${M.note}</p></details>`); })();
+
+}
+// ---------- what each chart says (inside the dashboard's panel only) ----------
+// A dropdown at the foot of every section: how to read it (fixed), what today's numbers say
+// and why they matter (filled in from this page's data). When the daily digest has written its
+// one combined note for this asset, it appears in the section it names, marked as Claude's read.
+(function(){ if(!document.documentElement.classList.contains('embed')) return;
+  const S=D.sentiment||{}, X=D.sentiment_x||{}, P=D.path, cl=D.close, pc=D.prev_close, AF=A||I;
+  const pct=(v,d=1)=>v==null||isNaN(v)?'n/a':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%';
+  const pts=(v,d=1)=>v==null||isNaN(v)?'n/a':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+' pts';
+  const amt=v=>v==null?'n/a':money(v).replace(/^[+]/,'');
+  const n0=v=>v==null?'n/a':Math.round(v).toLocaleString();
+  const rel=(lv,ref)=>lv==null||ref==null?'':` (${pct((lv/ref-1)*100)} from ${px(ref)})`;
+  const side=(p,lv)=>p>=lv?'above':'below';
+  const argmax=(arr,f=v=>v)=>{ let b=-1,bv=-Infinity; (arr||[]).forEach((v,i)=>{ if(v!=null&&f(v)>bv){bv=f(v);b=i;} }); return b; };
+  const regimeWord=r=>r==='positive'?'positive gamma (dealer hedging tends to damp moves)':'negative gamma (dealer hedging tends to extend moves)';
+  const box=(key,how,today,watch)=>({key,how,today:today.filter(Boolean),watch:watch.filter(Boolean)});
+  const out=[];
+
+  // 1. mood and levels
+  out.push(box('levels',
+    'The gauge scores four option signals (put/call ratios, implied volatility, skew and how big the move was against what options priced) into a mood from Fearful to Greedy. The ladder below it places the previous close, the close and the options levels on one line: left of the gamma flip dealer hedging adds to moves, right of it hedging leans against them. The call wall and put wall are the strikes with the most call and put gamma, which often act as ceilings and floors.',
+    [cl!=null&&pc!=null?`Price went from ${px(pc)} to ${px(cl)} (${pct(D.move_pct,2)}).`:'',
+     I.flip!=null&&pc!=null?`Going in, the flip was ${px(I.flip)} and price started ${side(pc,I.flip)} it, so dealers were in ${regimeWord(I.regime)}.`:'',
+     I.call_wall!=null&&I.put_wall!=null?`Into the session the call wall was ${px(I.call_wall)} and the put wall ${px(I.put_wall)}.`:'',
+     D.mood&&D.mood.label?`The mood reads ${D.mood.label} (score ${D.mood.score} on a scale of ±${D.mood.max}).`:''],
+    [A&&cl!=null?`After the close the flip is ${px(A.flip)}${rel(A.flip,cl)}, with the call wall at ${px(A.call_wall)} and the put wall at ${px(A.put_wall)}.`:'',
+     A&&cl!=null&&A.flip!=null?`The close is ${side(cl,A.flip)} the new flip, so the next session starts in ${regimeWord(cl>=A.flip?'positive':'negative')}.`:'',
+     'These are tendencies of dealer hedging, not forecasts.']));
+
+  // 2. sentiment, smile, term, unusual
+  const U=S.unusual||[], u0=U.slice().sort((a,b)=>(b.premium_usd||0)-(a.premium_usd||0))[0];
+  const slope=S.atm_iv_front!=null&&S.atm_iv_90d!=null?(S.atm_iv_90d-S.atm_iv_front)*100:null;
+  out.push(box('sentiment',
+    'Put/call ratios compare puts with calls (above 1 = more puts, i.e. more hedging or bearish bets). Implied volatility (IV) is the yearly move options price in. Skew is how much more traders pay for downside puts than upside calls. The smile plots IV by strike for the ~30-day expiry: puts on the left, calls on the right. The term structure plots at-the-money IV by expiry: rising to the right is normal, falling to the right means near-term stress. Unusual activity lists contracts that traded at least twice their open interest.',
+    [S.put_call_oi!=null?`Put/call by open interest is ${S.put_call_oi.toFixed(2)} (${X.put_call_oi_change==null?'no change data':(X.put_call_oi_change>=0?'+':'−')+Math.abs(X.put_call_oi_change).toFixed(2)+' vs the previous session'}); by today's volume it is ${S.put_call_volume==null?'n/a':S.put_call_volume.toFixed(2)}, so ${S.put_call_volume>1?'more puts than calls traded':'more calls than puts traded'}.`:'',
+     S.atm_iv_30d!=null?`30-day implied volatility is ${(S.atm_iv_30d*100).toFixed(1)}% (${pts(X.atm_iv_30d_change)}).`:'',
+     S.skew_25d_pts!=null?`Skew is ${S.skew_25d_pts.toFixed(1)} pts (${pts(X.skew_25d_pts_change)}): downside puts at ${(S.iv_put_25d*100).toFixed(1)}% IV against upside calls at ${(S.iv_call_25d*100).toFixed(1)}%.`:'',
+     slope!=null?`The term structure runs from ${(S.atm_iv_front*100).toFixed(1)}% (front) to ${(S.atm_iv_90d*100).toFixed(1)}% (~90 days): ${slope>=0?'rising, the normal calm shape':'falling, a sign of near-term stress'}.`:'',
+     X.move_vs_expected!=null?`Today's move was ${X.move_vs_expected.toFixed(1)}× the ${X.expected_move_1d_pct_into_session==null?'':'±'+X.expected_move_1d_pct_into_session.toFixed(2)+'% '}move options priced in going into the session.`:'',
+     u0?`${U.length} unusual trade${U.length>1?'s':''}; the largest by premium was ${u0.expiry} ${px(u0.strike)} ${u0.type} with ${n0(u0.volume)} contracts against ${n0(u0.open_interest)} open (${u0.premium_usd==null?'premium n/a':amt(u0.premium_usd)}).`:'No unusual activity today.'],
+    [S.expected_move_1d_pct!=null?`Options now price about ±${S.expected_move_1d_pct.toFixed(2)}% for the next session.`:'',
+     X.atm_iv_30d_change!=null&&Math.abs(X.atm_iv_30d_change)>=2?`Implied volatility ${X.atm_iv_30d_change>0?'jumped':'fell'} ${Math.abs(X.atm_iv_30d_change).toFixed(1)} pts: protection got ${X.atm_iv_30d_change>0?'pricier':'cheaper'}.`:'',
+     X.skew_25d_pts_change!=null&&X.skew_25d_pts_change>=3?'Skew rose sharply: demand for downside protection picked up.':'',
+     u0?'New positions from unusual trades appear in tomorrow’s open interest.':'']));
+
+  // 3. gamma by strike (into the session, all expiries)
+  const B=(I.by_bucket&&I.by_bucket.all)||{call:[],put:[]}, net=(B.call||[]).map((v,i)=>v+(B.put[i]||0));
+  const iMax=argmax(net), iMin=argmax(net,v=>-v);
+  out.push(box('strike',
+    'Each strike shows the gamma dealers carry there, in dollars per 1% move: calls above zero (green), puts below (red), the dot is the net. Dashed lines mark the previous close, close, flip and walls. The buttons switch between the into-session and after-close snapshots and between expiry groups.',
+    [iMax>=0?`The biggest net positive gamma sits at ${px(I.strikes[iMax])} (${amt(net[iMax])} per 1%).`:'',
+     iMin>=0&&net[iMin]<0?`The biggest net negative is at ${px(I.strikes[iMin])} (${amt(net[iMin])}).`:'',
+     I.net_gex!=null?`In total dealers were ${I.net_gex>=0?'long':'short'} ${amt(Math.abs(I.net_gex))} of gamma per 1% going in (${I.regime}).`:'',
+     I.share_0_7d!=null?`${(I.share_0_7d*100).toFixed(0)}% of it expires within 7 days.`:''],
+    ['Large gamma strikes near the price can pull it towards them into expiry (pinning).',
+     I.share_0_7d!=null&&I.share_0_7d>0.5?`With most gamma short-dated, these levels can shift quickly once ${S.expiry_front||'the front expiry'} passes.`:'']));
+
+  // 4. gamma profile
+  const atClose=(()=>{ const pr=AF.profile; if(!pr||cl==null) return null; let j=0,b=Infinity; pr.price.forEach((p,i)=>{ const d=Math.abs(p-cl); if(d<b){b=d;j=i;} }); return pr.net[j]; })();
+  out.push(box('profile',
+    'This asks: if the price moved to each level on the bottom axis, how much gamma would dealers hold (per 1% move)? Above zero, their hedging leans against moves; below zero, it adds to them. Where the line crosses zero is the gamma flip.',
+    [atClose!=null?`At the close (${px(cl)}) the ${A?'after-close':'into-session'} line reads ${money(atClose)} per 1%, so dealers are ${atClose>=0?'damping':'amplifying'} moves there.`:'',
+     AF.flip!=null&&cl!=null?`The flip is at ${px(AF.flip)}, ${Math.abs((AF.flip/cl-1)*100).toFixed(1)}% ${AF.flip<cl?'below':'above'} the close.`:'',
+     A&&I.flip!=null?`Going into the session it was at ${px(I.flip)}.`:''],
+    [AF.flip!=null?`A move ${AF.flip<(cl||0)?'down through':'up through'} ${px(AF.flip)} would switch dealer hedging from ${AF.flip<(cl||0)?'damping to amplifying':'amplifying to damping'}.`:'']));
+
+  // 5. price path
+  if(P&&P.close&&P.close.length){ const hit=(lv)=>lv!=null&&P.low_all<=lv&&P.high_all>=lv;
+    out.push(box('path',
+      '5-minute candles from 4:00 to 20:00 New York time. The shaded parts are pre-market and after-hours. The lines are the options levels going into the session, so you can see whether price respected or broke them.',
+      [pc!=null&&P.pre_last!=null?`Pre-market finished at ${px(P.pre_last)} (${pct((P.pre_last/pc-1)*100,2)} vs the previous close).`:'',
+       P.reg_open!=null&&P.reg_close!=null?`The regular session ran from ${px(P.reg_open)} to ${px(P.reg_close)} (${pct((P.reg_close/P.reg_open-1)*100,2)}), with a range of ${px(P.reg_low)}–${px(P.reg_high)}.`:'',
+       P.after_last!=null&&P.reg_close!=null?`After-hours ended at ${px(P.after_last)} (${pct((P.after_last/P.reg_close-1)*100,2)}).`:'',
+       [['flip',I.flip],['call wall',I.call_wall],['put wall',I.put_wall]].filter(x=>x[1]!=null).map(([n,v])=>`${hit(v)?'touched':'did not reach'} the ${n} (${px(v)})`).join(', ').replace(/^./,c=>'Price '+c)+'.'],
+      [hit(I.flip)?'Crossing the flip during the day changes how dealer hedging behaves, which can explain a pick-up or slowdown in the move.':'']));
+  }
+
+  // 6. open interest and volume
+  const oc=argmax(I.oi.call), op=argmax(I.oi.put), vc=argmax(I.volume.call), vp=argmax(I.volume.put);
+  out.push(box('oi',
+    'Bars show open interest (contracts outstanding) at each strike: calls up, puts down. The diamonds show today’s traded volume. Volume much larger than open interest at a strike usually means new positions were opened today.',
+    [oc>=0?`The most call open interest is at ${px(I.strikes[oc])} (${n0(I.oi.call[oc])} contracts) and the most put open interest at ${px(I.strikes[op])} (${n0(I.oi.put[op])}).`:'',
+     vc>=0?`Today’s busiest strikes were the ${px(I.strikes[vc])} calls (${n0(I.volume.call[vc])}) and the ${px(I.strikes[vp])} puts (${n0(I.volume.put[vp])}).`:'',
+     S.volume_to_oi!=null?`Total volume was ${(S.volume_to_oi*100).toFixed(0)}% of total open interest (${n0(I.total_oi)} contracts).`:''],
+    ['Strikes with heavy open interest close to the price are the ones most likely to matter at the next expiry.']));
+
+  // 7. by expiry
+  if(I.by_expiry&&I.by_expiry.exp&&I.by_expiry.exp.length){ const E=I.by_expiry, j=argmax(E.net,v=>Math.abs(v));
+    out.push(box('exp',
+      'Net dealer gamma for each expiry date. Tall bars show where the hedging pressure sits; when a date passes, its gamma disappears and the levels on this page can move.',
+      [`The largest net exposure is on ${E.exp[j]} (${money(E.net[j])} per 1%).`,
+       `${E.net.filter(v=>v>=0).length} of ${E.net.length} expiries are net positive.`],
+      [`The nearest expiry is ${E.exp[0]}; its ${money(E.net[0])} rolls off then.`]));
+  }
+
+  // 8. change in open interest
+  if(D.prev){ const m=(arr,ks)=>{const o={}; ks.forEach((x,i)=>o[x]=arr[i]); return o;};
+    const pcm=m(D.prev.oi.call,D.prev.strikes), ppm=m(D.prev.oi.put,D.prev.strikes), k=I.strikes;
+    const dc=k.map((x,i)=>x in pcm? I.oi.call[i]-pcm[x]:null), dp=k.map((x,i)=>x in ppm? I.oi.put[i]-ppm[x]:null);
+    const bc=argmax(dc), bp=argmax(dp), all=dc.map((v,i)=>[(v||0)+(dp[i]||0),i]).sort((a,b)=>a[0]-b[0])[0];
+    out.push(box('chg',
+      `How open interest at each strike changed since the previous snapshot (${D.prev.date}). Bars above zero mean positions were added; below zero, closed.`,
+      [bc>=0&&dc[bc]>0?`The biggest call build was at ${px(k[bc])} (+${n0(dc[bc])} contracts).`:'',
+       bp>=0&&dp[bp]>0?`The biggest put build was at ${px(k[bp])} (+${n0(dp[bp])}).`:'',
+       all&&all[0]<0?`The largest net reduction was at ${px(k[all[1]])} (${n0(all[0])}).`:''],
+      ['Fresh builds show where traders are positioning for the next sessions.']));
+  }
+
+  // place each dropdown at the foot of its card
+  const cardOf={levels:document.getElementById('sum'), sentiment:document.getElementById('sentcard'),
+    strike:document.getElementById('p_strike'), profile:document.getElementById('p_profile'), path:document.getElementById('p_path'),
+    oi:document.getElementById('p_oi'), exp:document.getElementById('p_exp'), chg:document.getElementById('p_chg')};
+  const note=D.note&&D.note.text?D.note:null;
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  out.forEach(b=>{ const el=cardOf[b.key]; const card=el&&(el.classList.contains('card')?el:el.closest('.card')); if(!card) return;
+    const d=document.createElement('details'); d.className='exp';
+    const ai=note&&note.section===b.key?`<div class="exp-ai"><h4>Claude’s read</h4><p>${esc(note.text)}</p></div>`:'';
+    d.innerHTML=`<summary aria-label="What this shows" title="What this shows"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></summary><div class="exp-b">${ai}
+      <h4>How to read it</h4><p>${b.how}</p>
+      ${b.today.length?`<h4>What today’s data says</h4><ul>${b.today.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}
+      ${b.watch.length?`<h4>Why it matters / what to watch</h4><ul>${b.watch.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}</div>`;
+    const h=card.querySelector(':scope>h2'); if(h) h.after(d); else card.prepend(d); });   // at the top, so it is visible without scrolling
+})();
+// ---------- the Options flow (inside the dashboard's panel only) ----------
+// Five questions answered top to bottom: did options drive the move, where does price sit, are options
+// cheap, what are traders betting on, then the evidence (closed). Step 3 is filled by the panel, which
+// owns the volatility history (it sends it in a message).
+(function(){ if(!document.documentElement.classList.contains('embed')) return;
+  const S=D.sentiment||{}, V=A||I, R=D.role||{};
+  const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ord=n=>{ n=Math.round(n); const t=n%100; return n+((t>=11&&t<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th')); };
+  const mny=v=>v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e3?'$'+Math.round(v/1e3)+'K':'$'+Math.round(v);
+  const card=id=>{ const e=document.getElementById(id); return e&&(e.classList.contains('card')?e:e.closest('.card')); };
+  const sum=card('sum'), strike=card('p_strike'), expc=card('p_exp'), foot=document.getElementById('foot'), howc=foot&&foot.closest('.card');
+  if(!sum) return;
+  ['chips','read'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display='none'; });
+  const BULB='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
+  const tip=(c,html)=>{ const d=document.createElement('details'); d.className='exp';
+    d.innerHTML='<summary aria-label="What this shows" title="What this shows">'+BULB+'</summary><div class="exp-b"><p>'+html+'</p></div>';
+    const h=c.querySelector(':scope>h2'); if(h) h.after(d); else c.prepend(d); };
+  const mkCard=(id,num,q)=>{ const s=document.createElement('section'); s.className='card step'; s.id=id; s.setAttribute('aria-labelledby',id+'-h');
+    s.innerHTML='<h2 class="q" id="'+id+'-h"><i>'+num+'</i><span>'+q+'</span><em class="sm"></em></h2>'; return s; };
+  const flow=document.createElement('div'); flow.className='flow'; sum.parentNode.insertBefore(flow,sum);
+
+  // 1. did options drive today's move: the verdict, with the mood gauge
+  const h1=document.createElement('h2'); h1.className='q'; h1.id='st-verdict-h'; h1.innerHTML='<i>1</i><span>Did options drive today’s move?</span>';
+  sum.prepend(h1); sum.classList.add('step','verdict'); sum.id='sum';
+  const RN={'possible driver':'Driver','amplifier':'Amplifier','damper':'Damper','context':'Neutral'}[R.role]||'n/a';
+  const HEAD={'possible driver':'Options may have helped drive today’s move.','amplifier':'Options probably made today’s move bigger.','damper':'Options hedging calmed today’s move.','context':'Options did not drive today’s move.'}[R.role]||'';
+  const vd=document.createElement('div'); vd.className='vd';
+  vd.innerHTML='<div class="vrow"><div><div class="vbig">'+RN+'</div><div class="vlab">Options’ role in the move</div></div><div class="scale" aria-label="Role scale">'
+    +['Damper','Neutral','Amplifier','Driver'].map(n=>'<span'+(n===RN?' class="cur"':'')+'>'+n+'</span>').join('')+'</div></div>'
+    +(HEAD?'<p class="say"><b>'+E(HEAD)+'</b></p>':'')+(R.signals&&R.signals.length?'<p class="note">Signals: '+E(R.signals.join('; '))+'.</p>':'');
+  const sr=sum.querySelector('.sumright'); sr.insertBefore(vd,sr.firstChild); const kc=document.getElementById('kchips'); if(kc) kc.style.display='none';
+
+  // 2. where does price sit now: the ladder, four levels, one sentence
+  const st2=mkCard('st-where',2,'Where does price sit now?');
+  const lh=sum.querySelector(':scope>h3'); if(lh) lh.remove();
+  const lad=document.getElementById('ladder'), lkey=sum.querySelector('.lkey'), lcap=document.getElementById('lcap');
+  const pct=v=>(v==null||!D.close)?'':'<em>'+((v/D.close-1)>=0?'+':'')+((v/D.close-1)*100).toFixed(1)+'%</em>';
+  const fact=(l,v,x,c)=>v==null?'':'<div class="fact"><small>'+l+'</small><b'+(c?' style="color:var(--'+c+')"':'')+'>'+v+'</b>'+(x||'')+'</div>';
+  const facts=document.createElement('div'); facts.className='facts';
+  facts.innerHTML=fact('Dealer hedging',V.regime==null?null:(V.regime==='positive'?'Dampens moves':'Amplifies moves'),'',V.regime==='positive'?'up':'down')
+    +fact('Floor (put wall)',V.put_wall==null?null:px(V.put_wall),pct(V.put_wall))+fact('Calm-down line (flip)',V.flip==null?null:px(V.flip),pct(V.flip))+fact('Ceiling (call wall)',V.call_wall==null?null:px(V.call_wall),pct(V.call_wall));
+  st2.append(lad,lkey,facts,lcap);
+  tip(st2,'Below the gamma flip, dealer hedging tends to push price further in the direction it is already moving. Above it, hedging tends to calm moves. The put wall often acts as a floor and the call wall as a ceiling. These are tendencies, not forecasts.');
+
+  // 3. are options cheap or expensive: filled when the panel sends its data
+  const st3=mkCard('st-pricing',3,'Are options cheap or expensive?'); st3.hidden=true;
+  tip(st3,'Implied volatility is the yearly move that option prices assume. Realized volatility is how much price actually moved. Options costing far more than recent moves means traders expect, or are insuring against, a bigger move. The smile shows what puts and calls cost at each strike.');
+  function smile(sm){ if(!sm||!sm.m||sm.m.length<5) return '';
+    const W=340,H=170,l=14,rr=14,t=22,b=34, ms=sm.m, v=sm.iv, lo=Math.min(...v), hi=Math.max(...v), pd=(hi-lo)*.15||1;
+    const x=m=>l+(m-ms[0])/(ms[ms.length-1]-ms[0])*(W-l-rr), y=q=>H-b-(q-(lo-pd))/(hi-lo+2*pd)*(H-t-b), f=q=>q.toFixed(1);
+    const at=m=>{ for(let i=1;i<ms.length;i++) if(m<=ms[i]) return v[i-1]+(v[i]-v[i-1])*(m-ms[i-1])/(ms[i]-ms[i-1]); return v[v.length-1]; };
+    const seg=(a,z)=>ms.map((m,i)=>[m,v[i]]).filter(([m])=>m>=a&&m<=z).map(([m,q],i)=>(i?'L':'M')+f(x(m))+' '+f(y(q))).join('');
+    const mk=(m,lab,c)=>ms[0]<=m&&m<=ms[ms.length-1]?'<line x1="'+f(x(m))+'" x2="'+f(x(m))+'" y1="'+f(y(at(m)))+'" y2="'+(H-b)+'" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="'+f(x(m))+'" cy="'+f(y(at(m)))+'" r="4.5" fill="'+c+'" stroke="var(--panel)" stroke-width="2"/><text class="pr-lb" x="'+f(x(m))+'" y="'+f(y(at(m))-10)+'" text-anchor="middle">'+lab+' '+at(m).toFixed(1)+'%</text>':'';
+    return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Implied volatility by strike, puts on the left and calls on the right"><line x1="'+l+'" x2="'+(W-rr)+'" y1="'+(H-b)+'" y2="'+(H-b)+'" stroke="var(--line)"/>'
+      +'<path d="'+seg(ms[0],100)+'" fill="none" stroke="var(--muted)" stroke-width="2"/><path d="'+seg(100,ms[ms.length-1])+'" fill="none" stroke="var(--gold)" stroke-width="2"/>'
+      +mk(95,'Put','var(--muted)')+mk(105,'Call','var(--gold)')
+      +'<text class="pr-ax" x="'+l+'" y="'+(H-16)+'">Puts: price falls</text><text class="pr-ax" x="'+(W-rr)+'" y="'+(H-16)+'" text-anchor="end">Calls: price rises</text><text class="pr-ax" x="'+((l+W-rr)/2)+'" y="'+(H-3)+'" text-anchor="middle">Strike vs today’s price (dots at 95% and 105%)</text></svg>'; }
+  function pricing(msg){ const o=msg&&msg.opt; const old=st3.querySelector('.pr'); if(old) old.remove();
+    if(!o||o.word==='n/a'||o.iv==null){ st3.hidden=true; send(); return; }
+    const mx=Math.max(o.iv,o.rv||0)*1.15, bar=(l,q,c)=>'<div class="pr-vb"><span>'+l+'</span><i style="--w:'+(q/mx*100).toFixed(1)+'%;--c:'+c+'"></i><span>'+q+'%</span></div>';
+    const sc={info:'blue',flag:'gold',calm:'muted'}[o.state]||'muted', sk=o.skew;
+    const skx=sk==null?'':'<div class="pr-sub">Calls vs puts</div><span class="pr-chip" style="--c:var(--'+((o.skew_pct!=null&&(o.skew_pct>=80||o.skew_pct<=20))?'gold':'blue')+')">'+(sk>0?'Put':'Call')+' skew +'+Math.abs(sk).toFixed(1)+' pts'+(o.skew_pct!=null?', '+ord(o.skew_pct)+' percentile of stored sessions':'')+'</span>'+smile(o.smile)
+      +'<p class="say">'+(sk>0?'<b>Downside puts cost more than upside calls at the same distance.</b> This is the usual pattern for stocks: protection costs extra.':'<b>Upside calls cost more than downside puts at the same distance.</b> Traders are paying extra for a rise.')+' The chip compares the 25-delta options; the dots mark strikes 5% either side of today’s price.</p>';
+    const d=document.createElement('div'); d.className='pr';
+    d.innerHTML='<span class="pr-chip" style="--c:var(--'+sc+')">'+E(o.chip)+'</span><div class="pr-sub">Priced for vs actually moved (yearly rate)</div>'+bar('Priced for (implied vol)',o.iv,'var(--blue)')+(o.rv!=null?bar('Actually moved (realized)',o.rv,'var(--muted)'):'')
+      +'<p class="say"><b>Options price about ±'+o.ivm+'% by expiry, '+o.td+' trading days away.</b> '+(o.rvm!=null?'Over the last '+o.rv_n+' sessions it moved about ±'+o.rvm+'% over the same span. ':'')+'Both are one-standard-deviation estimates.</p>'+skx
+      +(o.proxy?'<p class="note">Options on '+E(o.options_symbol||'a stand-in')+' are used as a stand-in for this asset.</p>':'');
+    (st3.querySelector('.fbi')||st3).append(d); const hd=st3.querySelector('h2.q'); if(window.__smSet) window.__smSet(st3,o.word,{flag:'gold'}[o.state]||'blue');  let ex=st3.querySelector('.ex'); if(msg.demo&&!ex){ ex=document.createElement('span'); ex.className='ex'; ex.textContent='Example data'; hd.append(ex); }
+    st3.hidden=false; send(); }
+
+  // 4. what are traders betting on: the call/put split and the unusual-trades table
+  const st4=mkCard('st-bets',4,'What are traders betting on?');
+  const U=S.unusual||[], sumP=t=>U.filter(u=>u.type===t).reduce((a,u)=>a+(u.premium_usd||0),0), cp=sumP('call'), pp=sumP('put'), tot=cp+pp;
+  const u0=U.slice().sort((a,b)=>(b.premium_usd||0)-(a.premium_usd||0))[0];
+  if(tot>0){ const sp=document.createElement('div'); sp.innerHTML='<div class="split" aria-hidden="true"><div class="c" style="width:'+(cp/tot*100).toFixed(1)+'%"></div><div class="p" style="width:'+(pp/tot*100).toFixed(1)+'%"></div></div><div class="splitlab"><span style="color:var(--up)">Calls '+mny(cp)+'</span><span style="color:var(--down)">Puts '+mny(pp)+'</span></div>'; st4.append(sp); }
+  const un=document.getElementById('unusual'); if(un) st4.append(un);
+  const uc=document.getElementById('unuscard'); if(uc) uc.remove();
+  if(U.length){ const p=document.createElement('p'); p.className='say';
+    p.innerHTML=U.length+' unusual trade'+(U.length>1?'s':'')+'.'+(tot>0?' <b>More money went into '+(cp>=pp?'calls':'puts')+'</b>'+(u0?', led by the '+E(u0.expiry)+' '+px(u0.strike)+' '+E(u0.type)+'.':'.'):''); st4.append(p); }
+  else { const p=document.createElement('p'); p.className='say'; p.textContent='No unusual trading today.'; st4.append(p); }
+  tip(st4,'Contracts that traded at least twice their open interest today, which usually means new positions were opened. Premium is the money paid. Calls gain if price rises, puts if it falls. This shows what was bought, not what will happen.');
+
+  // 5. the evidence, closed
+  const st5=mkCard('st-evidence',5,'The evidence <small>(optional)</small>');
+  const more=(title,sub,body)=>{ const d=document.createElement('details'); d.className='more';
+    d.open=true;   // both open by default; their charts animate when step 5 opens
+    d.innerHTML='<summary>'+title+'<span>'+sub+'</span></summary>'; const w=document.createElement('div'); w.className='in'; w.append(body); d.append(w);
+    d.addEventListener('toggle',()=>{ if(!d.open||d.closest('.fold:not(.open)')) return; requestAnimationFrame(()=>{ d.querySelectorAll('.js-plotly-plot').forEach(gd=>{ try{ Plotly.Plots.resize(gd); }catch(e){} }); if(window.__ptPlay) window.__ptPlay(d); }); });
+    st5.append(d); };
+  if(strike) more('Gamma by strike','where the walls come from',strike);
+  if(expc) more('Exposure by expiry','which dates hold the most',expc);
+  if(howc){ const hd=howc.querySelector('details'), hb=document.createElement('div');
+    if(hd) [...hd.children].filter(c=>c.tagName!=='SUMMARY').forEach(c=>hb.append(c)); if(foot) hb.append(foot); howc.remove();
+    const d=document.createElement('details'); d.className='exp'; d.innerHTML='<summary aria-label="How to read this page, and its limits" title="How to read this page, and its limits">'+BULB+'</summary><div class="exp-b how"></div>';
+    d.querySelector('.exp-b').append(hb); const h=st5.querySelector(':scope>h2'); h.after(d); }
+
+  flow.append(sum,st2,st3,st4,st5);
+  // steps 2 to 5 fold: the question stays, the answer opens under it
+  const sm=(c,t,col)=>{ const e=c.querySelector('h2.q .sm'); if(e){ e.textContent=t||''; e.style.setProperty('--c','var(--'+(col||'blue')+')'); } };
+  sm(st2,V.regime==null?'':(V.regime==='positive'?'Dampens moves':'Amplifies moves'),V.regime==='positive'?'up':'down'); sm(st4,tot>0?('More into '+(cp>=pp?'calls':'puts')):(U.length?'':'Quiet'),cp>=pp?'up':'down'); window.__smSet=sm;
+  const folds=[st2,st3,st4,st5];
+  const setOpen=(c,on)=>{ c.classList.remove('settled'); c.classList.toggle('open',on); const h=c.querySelector(':scope>h2.q'); h.setAttribute('aria-expanded',String(on));
+    if(on) requestAnimationFrame(()=>{ window.dispatchEvent(new Event('resize')); c.querySelectorAll('.js-plotly-plot').forEach(gd=>{ try{ Plotly.Plots.resize(gd); }catch(e){} }); if(window.__ptPlay) window.__ptPlay(c); send(); }); else requestAnimationFrame(send); };
+  folds.forEach(c=>{ c.classList.add('fold'); const h=c.querySelector(':scope>h2.q'), body=document.createElement('div'), inner=document.createElement('div'); body.className='fb'; inner.className='fbi';
+    [...c.children].filter(x=>x!==h&&!(x.matches&&x.matches('details.exp'))).forEach(x=>inner.append(x)); body.append(inner); c.append(body);
+    // the box grows open like a headline card; once settled, its content may overflow (hover labels)
+    body.addEventListener('transitionend',e=>{ if(e.target===body&&c.classList.contains('open')) c.classList.add('settled'); });
+    h.tabIndex=0; h.setAttribute('role','button'); h.setAttribute('aria-expanded','false');
+    const tg=()=>{ const on=!c.classList.contains('open'); setOpen(c,on);
+      // opened: centre that step; closed: centre the whole page, title to step 5
+      // the box is still animating, so aim for where things will be once it has finished
+      if(parent!==window) requestAnimationFrame(()=>requestAnimationFrame(()=>{ const a=(on?c:(document.getElementById('title')||sum)).getBoundingClientRect(), z=(on?c:st5).getBoundingClientRect();
+        const now=body.offsetHeight, grow=on?inner.scrollHeight-(parseFloat(getComputedStyle(inner).paddingTop)||0)+12-now:-now;
+        try{ parent.postMessage({type:'pt-center',y:a.top+scrollY,h:z.bottom-a.top+grow,doc:document.documentElement.scrollHeight+grow,close:!on},'*'); }catch(x){} })); if(parent!==window) try{ parent.postMessage({type:'pt-sfx',k:on?'section':'sectionClose'},'*'); }catch(x){} };
+    h.addEventListener('click',tg); h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tg(); } }); });
+  addEventListener('message',e=>{ if(e.source===parent&&e.data&&e.data.type==='pt-open'){ const c=document.getElementById(e.data.id); if(c&&c.classList.contains('fold')&&!c.classList.contains('open')) setOpen(c,true); } });
+  // a lightbulb opens with the bulb flickering on with a warm glow while its explanation eases open and fades in
+  // through a brief amber wash that settles to its normal colour; closing eases it shut. Reduced motion: instant
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&'animate' in Element.prototype)
+  document.addEventListener('click',e=>{ const sm=e.target.closest&&e.target.closest('details.exp>summary'); if(!sm) return;
+    const d=sm.parentNode, b=d.querySelector(':scope>.exp-b'); if(!b) return; e.preventDefault(); if(d.dataset.busy) return; d.dataset.busy='1';
+    const E='cubic-bezier(.3,.7,.2,1)', EI='cubic-bezier(.5,0,.75,0)', AM='rgba(217,162,27,';
+    if(!d.open){ d.open=true; const H=d.offsetHeight, mb=getComputedStyle(d).marginBottom; d.style.overflow='hidden';
+      sm.animate([{color:'var(--muted)'},{color:'#d9a21b',offset:.15},{color:'var(--muted)',offset:.3},{color:'#d9a21b',offset:.45},{color:'#d9a21b'}],{duration:420});
+      sm.animate([{boxShadow:'0 0 0 0 '+AM+'0)'},{boxShadow:'0 0 18px 4px '+AM+'.45)',offset:.5},{boxShadow:'0 0 0 0 '+AM+'0)'}],{duration:900});
+      b.animate([{opacity:0,background:AM+'.22)',borderColor:'#d9a21b'},{opacity:1,background:AM+'.16)',borderColor:'#d9a21b',offset:.35},{opacity:1}],{duration:1100,delay:180,easing:'ease-out',fill:'backwards'});
+      d.animate([{height:'0px',marginBottom:'0px'},{height:H+'px',marginBottom:mb}],{duration:420,easing:E}).finished.then(()=>{ d.style.overflow=''; delete d.dataset.busy; },()=>{ d.style.overflow=''; delete d.dataset.busy; }); }
+    else { const H=d.offsetHeight, mb=getComputedStyle(d).marginBottom; d.style.overflow='hidden';
+      b.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});
+      const a=d.animate([{height:H+'px',marginBottom:mb},{height:'0px',marginBottom:'0px'}],{duration:320,easing:EI,fill:'forwards'});
+      const fin=()=>{ d.open=false; d.style.overflow=''; d.getAnimations().forEach(x=>x.cancel()); b.getAnimations().forEach(x=>x.cancel()); delete d.dataset.busy; };
+      a.finished.then(fin,fin); } });
+  // mechanical click when a section or a lightbulb panel opens or closes (the dashboard plays the sound)
+  addEventListener('toggle',e=>{ const d=e.target; if(!d||!d.matches||!d.matches('details.more,details.exp')||parent===window||d.closest('.fold:not(.open)')) return;
+    try{ parent.postMessage({type:'pt-sfx',k:d.open?'section':'sectionClose'},'*'); }catch(x){} },true);
+  window.dispatchEvent(new Event('resize'));   // redraw the ladder at its new width
+  // step 3 data comes from the dashboard panel
+  const send=()=>{ if(parent===window) return; const r=st3.hidden?-1:st3.getBoundingClientRect().top+scrollY; try{ parent.postMessage({type:'pt-anchors',opt:r},'*'); }catch(e){} };
+  window.__ptSendAnchors=send;
+  if(parent!==window){ addEventListener('message',e=>{ if(e.source===parent&&e.data&&e.data.type==='pt-gates') pricing(e.data); });
+    try{ parent.postMessage({type:'pt-need-gates'},'*'); }catch(e){} }
+})();
+// ---------- entrance (inside the dashboard's panel) ----------
+// Each section fades in while rising 16px, in page order, 90 ms apart; sections further down do
+// the same as they scroll into view. The mood gauge's needle shows with the card, resting at
+// the far left, then swings to the reading; the matching segment and mood word light up.
+(function(){ const de=document.documentElement; if(!de.classList.contains('rv')) return;
+  const EASE='cubic-bezier(.2,.7,.2,1)', gauge=document.getElementById('gauge');
+  function needle(show,wait){ const delay=show+wait; const n=document.getElementById('gneedle'), arcEl=document.getElementById('garc'), mw=document.getElementById('moodword');
+    if(!n){ if(mw) mw.animate([{opacity:0},{opacity:1}],{duration:400,delay,fill:'forwards'}); return; }
+    // the needle shows with the card, resting at the far left, then swings to the reading
+    n.style.transformBox='view-box'; n.style.transformOrigin='100px 105px'; n.style.visibility='visible';
+    n.animate([{transform:`rotate(-${n.dataset.turn}deg)`},{transform:'rotate(0deg)'}],
+      {duration:700,delay,easing:'cubic-bezier(.3,1.35,.5,1)',fill:'both'});
+    // the mood word and its segment light up as the needle nears the reading, not after it settles
+    if(arcEl) arcEl.animate([{opacity:.35},{opacity:1}],{duration:300,delay:delay+250,fill:'both'});
+    if(mw) mw.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:350,delay:delay+200,easing:EASE,fill:'both'}); }
+  // charts: bars and lines grow up from zero (axes held still), the candles wipe in left to right,
+  // and the ladder's move arrow draws from the previous close to the close
+  const STILL=['p_smile','p_term','p_profile'];   // the sentiment charts and the gamma profile just appear with their card
+  const plots=[...document.querySelectorAll('.js-plotly-plot')].filter(gd=>!STILL.includes(gd.id)).map(gd=>{
+    if(gd.data.some(t=>t.type==='candlestick')) return {gd,kind:'wipe'};
+    try{ const yr=gd._fullLayout.yaxis.range.slice(), orig=gd.data.map(t=>t.y?Array.from(t.y):null);
+      Plotly.relayout(gd,{'yaxis.range':yr,'yaxis.autorange':false});
+      const idx=orig.map((y,i)=>y?i:-1).filter(i=>i>=0);
+      Plotly.restyle(gd,{y:idx.map(i=>orig[i].map(()=>0))},idx);
+      return {gd,kind:'grow',orig,idx}; }catch(e){ return null; } }).filter(Boolean);
+  const shut=x=>!!x.closest('details.more:not([open]),.fold:not(.open)');   // inside a closed evidence section
+  let swung=false;
+  function play(el,delay){
+    plots.filter(p=>el.contains(p.gd)&&!p.done&&!shut(p.gd)).forEach(p=>{ p.done=true;
+      if(p.kind==='wipe'){ p.gd.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:1100,delay:delay+250,easing:EASE,fill:'backwards'}); return; }
+      setTimeout(()=>{ try{ Plotly.animate(p.gd,{data:p.idx.map(i=>({y:p.orig[i]})),traces:p.idx},
+        {transition:{duration:900,easing:'cubic-out'},frame:{duration:900,redraw:false},mode:'immediate'}); }catch(e){ Plotly.restyle(p.gd,{y:p.idx.map(i=>p.orig[i])},p.idx); } },delay+300); });
+    // the priced-for and actually-moved bars grow from empty to their lengths, one after the other
+    el.querySelectorAll('.pr-vb i').forEach((b,i)=>{ if(b.dataset.done||shut(b)) return; b.dataset.done='1';
+      try{ b.animate([{'--g':0},{'--g':1}],{duration:900,delay:delay+200+i*140,easing:EASE,fill:'backwards'}); }catch(e){} });
+    // the calls/puts split starts even (50/50) and slides to the real shares
+    el.querySelectorAll('.split').forEach(sp=>{ if(sp.dataset.done||shut(sp)) return; sp.dataset.done='1';
+      [...sp.children].forEach(x=>{ try{ x.animate([{width:'50%'},{width:x.style.width}],{duration:1000,delay:delay+350,easing:EASE,fill:'backwards'}); }catch(e){} }); });
+    const mv=el.querySelector('.lad-mv'), cl=el.querySelector('.lad-cl');
+    if(gauge&&el.contains(gauge)&&!swung&&!shut(gauge)){ swung=true; needle(delay,80); }
+    if(mv&&(mv.dataset.done||shut(mv))) return; if(mv) mv.dataset.done='1';
+    // the move arrow grows from the previous close to the close, its head riding the tip; the close dot lands as it arrives
+    if(mv){ mv.ownerSVGElement.dataset.played='1'; const x1=mv.x1.baseVal.value, xe=mv.x2.baseVal.value, t0=performance.now()+delay+250, dur=850;
+      mv.setAttribute('x2',x1); mv.style.visibility='hidden';
+      const grow=now=>{ if(!mv.isConnected) return; const t=Math.min(1,Math.max(0,(now-t0)/dur)), e=1-Math.pow(1-t,3);
+        if(t>0){ mv.style.visibility=''; mv.setAttribute('x2',x1+(xe-x1)*Math.max(e,.02)); } if(t<1) requestAnimationFrame(grow); else mv.setAttribute('x2',xe); };
+      requestAnimationFrame(grow); }
+    if(cl){ cl.style.transformBox='fill-box'; cl.style.transformOrigin='center';
+      cl.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'none'}],{duration:320,delay:delay+(mv?250+760:450),easing:'cubic-bezier(.3,1.5,.5,1)',fill:'backwards'}); } }
+  const els=[...document.querySelectorAll('main>*:not(#full),#full>*')].filter(e=>getComputedStyle(e).display!=='none')
+    .filter(e=>!(de.classList.contains('ld')&&e.matches('#title,#subtitle,.flow,#ld')));   // the loader reveals these
+  const order=(a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;
+  let base=120;
+  const io=new IntersectionObserver(entries=>{ let i=0;
+    entries.filter(e=>e.isIntersecting).map(e=>e.target).sort(order).forEach(el=>{ io.unobserve(el); const d=base+(i++)*90;
+      el.classList.add('rv-done'); el.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:720,delay:d,easing:EASE,fill:'backwards'});
+      play(el,d); });
+    base=0; },{rootMargin:'0px 0px -6% 0px',threshold:0.12});
+  els.forEach(e=>io.observe(e));
+  window.__ptPlay=el=>play(el,0);   // an evidence section opened: animate its charts the first time
+})();
+// inside the dashboard: tell the panel how tall the page is, so it can show it without a second scrollbar
+if(document.documentElement.classList.contains('embed') && parent!==window){
+  const send=()=>{ parent.postMessage({type:'pt-embed-height',h:document.documentElement.scrollHeight},'*'); if(window.__ptSendAnchors) window.__ptSendAnchors(); };
+  addEventListener('load',send); if(window.ResizeObserver) new ResizeObserver(send).observe(document.body); send(); }
+</script><script type="text/x-pt">
+// Squircle corners. Chrome and Edge draw them natively (corner-shape, see the CSS); other browsers
+// (Safari, Firefox) get the same shape drawn here: an SVG of the box's own fill and border as its
+// background, clipped to the shape, redrawn when the box resizes, changes class or the theme changes.
+(function(SEL,SHADOW){ if(window.CSS&&CSS.supports&&CSS.supports('corner-shape','squircle')) return;
+ if(!('ResizeObserver' in window)) return;
+ const F=1.75, PW=0.5, K=12, seen=new WeakSet(), q=new Set(); let raf=0;
+ const st=document.createElement('style');
+ st.textContent='.sqf{background-color:transparent!important;background-image:var(--sqbg)!important;background-size:100% 100%!important;background-repeat:no-repeat!important;background-origin:border-box!important;border-color:transparent!important;border-radius:0!important}.sqf.sqc{clip-path:var(--sqclip)}.sqf.sqs{box-shadow:none!important}';
+ document.head.append(st);
+ const cs_=i=>Math.pow(Math.cos(i/K*Math.PI/2),PW), sn_=i=>Math.pow(Math.sin(i/K*Math.PI/2),PW);
+ const pth=(w,h,r)=>{ const P=[]; let e=r[0];
+   for(let i=0;i<=K;i++) P.push([e-e*cs_(i),e-e*sn_(i)]);
+   e=r[1]; for(let i=K;i>=0;i--) P.push([w-e+e*cs_(i),e-e*sn_(i)]);
+   e=r[2]; for(let i=0;i<=K;i++) P.push([w-e+e*cs_(i),h-e+e*sn_(i)]);
+   e=r[3]; for(let i=K;i>=0;i--) P.push([e-e*cs_(i),h-e+e*sn_(i)]);
+   return 'M'+P.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z'; };
+ const key=el=>el.className.split(' ').filter(c=>c&&c.indexOf('sq')!==0).join(' ');
+ function paint(el){ const w=el.offsetWidth, h=el.offsetHeight; if(!w||!h) return;
+   const tr=el.style.transition; el.style.transition='none'; el.classList.remove('sqf');
+   const cs=getComputedStyle(el), rad=['TopLeft','TopRight','BottomRight','BottomLeft'].map(k=>Math.min((parseFloat(cs['border'+k+'Radius'])||0)*F,w/2,h/2));
+   const bg=cs.backgroundColor, tw=parseFloat(cs.borderTopWidth)||0, tc=cs.borderTopColor, lw=parseFloat(cs.borderLeftWidth)||0, lc=cs.borderLeftColor, sh=cs.boxShadow;
+   const d=pth(w,h,rad);
+   let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><defs><clipPath id="c"><path d="'+d+'"/></clipPath></defs><path d="'+d+'" fill="'+bg+'"/>';
+   if(lw>tw+0.5) s+='<rect width="'+lw+'" height="'+h+'" fill="'+lc+'" clip-path="url(#c)"/>';
+   if(tw>0) s+='<path d="'+pth(w-tw,h-tw,rad.map(x=>Math.max(0,x-tw/2)))+'" transform="translate('+(tw/2)+' '+(tw/2)+')" fill="none" stroke="'+tc+'" stroke-width="'+tw+'"/>';
+   el.style.setProperty('--sqbg','url("data:image/svg+xml,'+encodeURIComponent(s+'</svg>')+'")');
+   let ds=null; for(const k in SHADOW) if(el.matches(k)) ds=SHADOW[k];
+   if(sh==='none'||!ds){ el.style.setProperty('--sqclip',"path('"+d+"')"); el.classList.add('sqc'); }
+   if(sh!=='none'&&ds){ el.classList.add('sqs'); el.style.filter=ds; }
+   el.classList.add('sqf'); el.__sqk=key(el); void el.offsetWidth; el.style.transition=tr; }
+ const kick=()=>{ if(!raf) raf=requestAnimationFrame(()=>{ raf=0; const a=[...q]; q.clear(); a.forEach(el=>{ if(el.isConnected) paint(el); }); }); };
+ const ro=new ResizeObserver(es=>{ es.forEach(e=>q.add(e.target)); kick(); });
+ const cmo=new MutationObserver(ms=>{ ms.forEach(m=>{ if(key(m.target)!==m.target.__sqk) q.add(m.target); }); kick(); });
+ let sc=0; const scan=()=>{ sc=0; document.querySelectorAll(SEL).forEach(el=>{ if(seen.has(el)) return; seen.add(el); ro.observe(el); cmo.observe(el,{attributes:true,attributeFilter:['class']}); q.add(el); }); kick(); };
+ new MutationObserver(()=>{ if(!sc) sc=requestAnimationFrame(scan); }).observe(document.documentElement,{childList:true,subtree:true});
+ const all=()=>{ document.querySelectorAll(SEL).forEach(el=>q.add(el)); kick(); };
+ new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all); }catch(e){}
+ scan(); })('.step,details.more,.unus,details.exp[open]>.exp-b',{});
+</script><script>
+// Plotly loads without holding up the page; the page's own scripts run once it has arrived.
+// Inside the dashboard's panel a loader shows meanwhile: the five section numbers, each with a
+// ring that fills as its section loads (step 3 waits for the panel's data). When all five are in,
+// the numbers glide onto the real cards, each card grows out of its number as a square and
+// unfolds to full width, then step 1 opens to show its answer.
+(function(){ const de=document.documentElement, PL='https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js';
+  const run=()=>document.querySelectorAll('script[type="text/x-pt"]').forEach(x=>{ const n=document.createElement('script'); n.textContent=x.textContent; x.replaceWith(n); });
+  const load=f=>{ const x=document.createElement('script'); x.src=PL; let once=0; x.onload=x.onerror=()=>{ if(!once++) f(); }; document.head.append(x); };
+  if(!de.classList.contains('ld')){ load(run); return; }
+  const main=document.querySelector('main'), T0=performance.now(), SOFT='cubic-bezier(.2,.8,.2,1)', E='cubic-bezier(.6,0,.2,1)';
+  const ld=document.getElementById('ld'); if(!ld){ load(run); return; }
+  const L=[...ld.children], NS=L.map(l=>+l.dataset.n);
+  const P=L.map(()=>0), ok=L.map(()=>0), fin=L.map(()=>0); let raf=0, ended=0;
+  const tick=now=>{ const t=(now-T0)/1000; let all=1;
+    L.forEach((l,i)=>{ const goal=ok[i]?1:.86*(1-Math.exp(-Math.max(0,t-.6-i*.12)/.8)); P[i]+=(goal-P[i])*(ok[i]?.2:.1); if(ok[i]&&P[i]>.99) P[i]=1;
+      l.querySelector('.ldr .f').style.strokeDashoffset=String(100-P[i]*100);
+      if(P[i]===1&&!fin[i]){ fin[i]=1; l.querySelector('.ldr').animate([{opacity:1},{opacity:0}],{duration:300,delay:150,fill:'forwards'}); l.querySelector('h2.q>i').animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:300}); }
+      if(P[i]<1) all=0; });
+    if(all){ if(!ended){ ended=1; setTimeout(handoff,700); } } else raf=requestAnimationFrame(tick); };   // the title may still be typing
+  raf=requestAnimationFrame(tick);
+  const mark=n=>{ const i=NS.indexOf(n); if(i>=0) setTimeout(()=>{ ok[i]=1; },Math.max(0,1000+i*170-(performance.now()-T0))); };
+  load(()=>{ run(); [1,2,4,5].forEach(mark);
+    if(parent===window) mark(3);
+    else { addEventListener('message',e=>{ if(e.source===parent&&e.data&&e.data.type==='pt-gates') mark(3); }); setTimeout(()=>mark(3),3000); } });
+  function plain(){ ld.remove(); de.classList.remove('ld'); [...main.children].forEach(x=>x.classList.add('rv-done')); }
+  function handoff(){ cancelAnimationFrame(raf);
+    const flow=document.querySelector('main>.flow:not(#ld)'), sum=document.getElementById('sum');
+    if(!flow||!sum||!sum.querySelector(':scope>h2.q')){ plain(); return; }
+    // step 1 closes to its question while the cards unfold
+    const cs=getComputedStyle(sum), hq=sum.querySelector(':scope>h2.q'), px=v=>parseFloat(v)||0;
+    const CH=hq.offsetHeight+px(cs.paddingTop)+px(cs.paddingBottom)+px(cs.borderTopWidth)+px(cs.borderBottomWidth);
+    sum.style.height=CH+'px'; sum.classList.add('shut');
+    const cards=[...flow.children];
+    { ld.remove(); de.classList.remove('ld');
+      const fadeUp=(el,d)=>el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,delay:d,easing:SOFT,fill:'backwards'});
+      flow.classList.add('rv-done');
+      const vis=cards.filter(c=>!c.hidden&&c.querySelector(':scope>h2.q'));
+      // one square size for every card: the largest that stays inside each card around its number
+      const SQ=Math.round(Math.min(...vis.map(c=>{ const q=c.querySelector(':scope>h2.q>i').getBoundingClientRect(), r=c.getBoundingClientRect(); return Math.min(2*(q.left+q.width/2-r.left),c.offsetHeight); })));
+      vis.forEach((c,k)=>{ const d=120+k*90, U=d+420, q=c.querySelector(':scope>h2.q'), n=q.querySelector('i'), W=c.offsetWidth, H=c.offsetHeight;
+        const cr=c.getBoundingClientRect(), nr=n.getBoundingClientRect(), hr=q.getBoundingClientRect(), cc=getComputedStyle(c);
+        // a square centred on the number (which never moves), small enough to stay inside the card; it then grows to the full card
+        const cx=nr.left+nr.width/2-cr.left, cy=nr.top+nr.height/2-cr.top, S=SQ, x0=cx-S/2-1, y0=cy-S/2-1;
+        const sp=document.createElement('span'); sp.className='ld-shape'; sp.style.borderRadius=cc.borderRadius; const cs2=cc.getPropertyValue('corner-shape'); if(cs2) sp.style.setProperty('corner-shape',cs2);
+        c.prepend(sp); c.classList.add('unf');
+        sp.animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:300,delay:d,easing:SOFT,fill:'backwards'});
+        sp.animate([{left:x0+'px',top:y0+'px',width:S+'px',height:S+'px'},{left:'-1px',top:'-1px',width:W+'px',height:H+'px'}],{duration:620,delay:U,easing:E,fill:'backwards'});
+        const vr=cr.left+cx+S/2-hr.left;   // the square's right edge, in the question line's own coordinates
+        q.animate([{clipPath:'inset(-4px '+Math.max(0,q.offsetWidth-vr)+'px -4px -20px)'},{clipPath:'inset(-4px 0px -4px -20px)'}],{duration:620,delay:U,easing:E,fill:'both'})
+          .onfinish=e=>{ e.target.cancel(); sp.remove(); c.classList.remove('unf'); };
+        // the question, chips and lightbulb fade in where they sit (no slide: moving the lightbulb's box would
+        // throw the bulb to the bottom of the card while it animates)
+        const fadeIn=(el,dl)=>el.animate([{opacity:0},{opacity:1}],{duration:380,delay:dl,easing:SOFT,fill:'backwards'});
+        [...q.children].filter(x=>x!==n).forEach((x,j)=>fadeIn(x,d+560+j*40));
+        c.querySelectorAll(':scope>details.exp').forEach(x=>fadeIn(x,U+560)); });
+      // then step 1 opens to its answer, and its gauge needle swings
+      setTimeout(()=>{ sum.style.height=''; sum.classList.remove('shut'); const fh=sum.offsetHeight; sum.style.overflow='hidden';
+        sum.animate([{height:CH+'px'},{height:fh+'px'}],{duration:520,easing:'cubic-bezier(.3,.7,.2,1)'}).onfinish=()=>{ sum.style.overflow=''; };
+        [...sum.children].filter(x=>x!==hq&&!x.matches('details.exp')).forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:420,delay:120,fill:'backwards'}));
+        if(window.__ptPlay) window.__ptPlay(sum); },120+(vis.length-1)*90+420+620+150); } }
+})();
+</script>
+</body></html>
